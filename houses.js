@@ -2,10 +2,13 @@
 // Only commenters who FOLLOW @malluclips_hub get a house. One house per Instagram username.
 window.COLONY = {
   day: 1,
-  updated: '29 Nov 2026',
+  updated: '30 Nov 2026',
   instagram: 'malluclips_hub',
   // { n: house number, user: 'rahul_07' (Instagram username, no @), vip: true }
-  houses: [],
+  houses: [
+    { n: 1, user: 'sree_nandhannn', vip: true },
+    { n: 2, user: 'abhyiihhhe', vip: true },
+  ],
   // sponsored shops: { slot: plot number, name: 'Shop name', link: 'https://instagram.com/...', color: '#hex' }
   shops: [],
 };
