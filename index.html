@@ -4,234 +4,256 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Mallu Mars Colony 🚀</title>
-<meta name="description" content="Malayalikalude Mars Colony. Comment cheythu follow cheythavarkku Mars-il oru veedu.">
+<meta name="description" content="Malayalikalude 3D Mars Colony. @malluclips_hub follow cheythu MARS ennu comment cheyyu, ningalude username-il oru veedu.">
 <meta property="og:title" content="Mallu Mars Colony 🚀">
 <meta property="og:description" content="എന്റെ വീട് Mars-ൽ ഉണ്ട്! നിങ്ങളുടേതോ?">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+Malayalam:wght@500;800&display=swap" rel="stylesheet">
 <style>
-  :root { --mars:#C1440E; --dust:#E2725B; --deep:#2B0A05; --gold:#FFD23F; --cyan:#2EF2FF; --ink:#FFF4EC; --card:rgba(30,8,4,.92); }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; height:100%; background:#120302; color:var(--ink); font-family:'Noto Sans Malayalam', system-ui, sans-serif; overflow:hidden; }
-  header { position:fixed; top:0; left:0; right:0; z-index:10; padding:12px 16px 10px; background:linear-gradient(#120302ee, #12030200); }
+  :root { --gold:#FFD23F; --cyan:#2EF2FF; --ink:#FFF4EC; --card:rgba(30,8,4,.92); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:#0d0202; color:var(--ink); font-family:'Noto Sans Malayalam', system-ui, sans-serif; overflow:hidden; }
+  canvas { display:block; touch-action:none; }
+  header { position:fixed; top:0; left:0; right:0; z-index:10; padding:12px 16px 14px; background:linear-gradient(#0d0202ee, #0d020200); pointer-events:none; }
+  header > * { pointer-events:auto; }
   h1 { margin:0; font-family:Anton, sans-serif; font-weight:400; letter-spacing:1px; font-size:26px; color:var(--gold); text-shadow:0 0 18px #ff7a3d88; }
-  h1 small { font-size:14px; color:var(--cyan); margin-left:6px; letter-spacing:.5px; }
+  h1 small { font-size:14px; color:var(--cyan); margin-left:6px; }
   .stats { font-size:13px; opacity:.85; margin-top:2px; }
-  .search { display:flex; gap:8px; margin-top:10px; }
-  .search input { flex:1; min-width:0; font:inherit; font-size:16px; padding:10px 14px; border-radius:999px; border:2px solid #ffffff33; background:#00000066; color:var(--ink); outline:none; }
+  .search { display:flex; gap:8px; margin-top:10px; max-width:520px; }
+  .search input { flex:1; min-width:0; font:inherit; font-size:16px; padding:10px 14px; border-radius:999px; border:2px solid #ffffff33; background:#00000077; color:var(--ink); outline:none; }
   .search input:focus { border-color:var(--gold); }
   button { font:inherit; font-weight:800; border:0; border-radius:999px; padding:10px 16px; cursor:pointer; }
   .go { background:var(--gold); color:#2B0A05; }
-  #map { position:fixed; inset:0; touch-action:none; cursor:grab; }
-  #map:active { cursor:grabbing; }
-  .zoom { position:fixed; right:14px; bottom:120px; z-index:10; display:flex; flex-direction:column; gap:8px; }
-  .zoom button { width:46px; height:46px; padding:0; font-size:24px; background:var(--card); color:var(--ink); border:1px solid #ffffff33; }
-  footer { position:fixed; left:0; right:0; bottom:0; z-index:10; padding:12px 16px 16px; background:linear-gradient(#12030200, #120302f2 40%); text-align:center; font-size:14px; }
+  .ctrl { position:fixed; right:14px; bottom:110px; z-index:10; display:flex; flex-direction:column; gap:8px; }
+  .ctrl button { width:46px; height:46px; padding:0; font-size:20px; background:var(--card); color:var(--ink); border:1px solid #ffffff33; }
+  footer { position:fixed; left:0; right:0; bottom:0; z-index:10; padding:12px 16px 16px; background:linear-gradient(#0d020200, #0d0202f2 40%); text-align:center; font-size:14px; }
   footer a { color:var(--gold); font-weight:800; text-decoration:none; }
-  .card { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:20; width:min(92vw, 380px); background:var(--card); border:2px solid var(--gold); border-radius:20px; padding:16px; box-shadow:0 10px 40px #000a; display:none; }
+  .card { position:fixed; left:50%; bottom:96px; transform:translateX(-50%); z-index:20; width:min(92vw, 380px); background:var(--card); border:2px solid var(--gold); border-radius:20px; padding:16px; box-shadow:0 10px 40px #000a; display:none; }
   .card.show { display:block; animation:pop .25s ease-out; }
   @keyframes pop { from { transform:translate(-50%, 20px); opacity:0 } }
-  .card .num { font-family:Anton, sans-serif; color:var(--gold); font-size:15px; letter-spacing:1px; }
-  .card .who { font-size:26px; font-weight:800; margin:2px 0; }
-  .card .addr { opacity:.85; font-size:14px; }
-  .card .row { display:flex; gap:8px; margin-top:12px; }
-  .card .row button { flex:1; }
+  .num { font-family:Anton, sans-serif; color:var(--gold); font-size:15px; letter-spacing:1px; }
+  .who { font-size:26px; font-weight:800; margin:2px 0; word-break:break-all; }
+  .addr { opacity:.85; font-size:14px; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  .row button, .row a { flex:1; text-align:center; text-decoration:none; }
   .share { background:var(--cyan); color:#05202A; }
   .close { background:#ffffff22; color:var(--ink); }
+  .ig { background:linear-gradient(90deg,#FEDA75,#D62976,#4F5BD5); color:#fff; border-radius:999px; padding:10px 16px; font-weight:800; }
   .toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--card); border:1px solid var(--gold); padding:12px 18px; border-radius:14px; z-index:30; display:none; text-align:center; max-width:88vw; }
-  .legend { position:fixed; left:14px; bottom:120px; z-index:10; background:var(--card); border:1px solid #ffffff22; border-radius:14px; padding:8px 12px; font-size:12px; line-height:1.7; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:middle; }
+  #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-family:Anton, sans-serif; font-size:28px; color:var(--gold); z-index:40; background:#0d0202; }
+  .hint { position:fixed; left:14px; bottom:110px; z-index:10; font-size:12px; opacity:.75; background:var(--card); padding:6px 10px; border-radius:10px; }
 </style>
 </head>
 <body>
+<div id="loading">🚀 Mars-ലേക്ക് പോകുന്നു…</div>
 <header>
   <h1>MALLU MARS COLONY <small id="day"></small></h1>
   <div class="stats" id="stats"></div>
   <form class="search" id="searchForm">
-    <input id="q" placeholder="നിങ്ങളുടെ പേര് തിരയൂ…" autocomplete="off">
+    <input id="q" placeholder="@username തിരയൂ…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="go">🔍</button>
   </form>
 </header>
-<svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
-<div class="legend">
-  <div><span class="dot" style="background:#FFD23F"></span>VIP വീട്</div>
-  <div><span class="dot" style="background:#F4A582"></span>വീട്</div>
-  <div><span class="dot" style="background:#ffffff22;border:1px dashed #fff8"></span>ഒഴിവ്</div>
-  <div><span class="dot" style="background:#2EF2FF"></span>Shop</div>
-</div>
-<div class="zoom"><button id="zin">+</button><button id="zout">−</button><button id="zhome">⌂</button></div>
+<div class="hint">👆 തിരിക്കാൻ drag · 🤏 zoom</div>
+<div class="ctrl"><button id="zin">+</button><button id="zout">−</button><button id="zhome">⌂</button><button id="spin">⟳</button></div>
 <div class="card" id="card"></div>
 <div class="toast" id="toast"></div>
 <footer>
-  🏠 വീട് വേണോ? <a id="igLink" target="_blank" rel="noopener">@malluclips_hub</a> Follow ചെയ്ത് reel-ൽ പേര് comment ചെയ്യൂ<br>
-  <span style="opacity:.7;font-size:12px">Follow ചെയ്തവർക്ക് മാത്രം വീട് · 🏪 Shop വേണോ? DM ചെയ്യൂ</span>
+  🏠 വീട് വേണോ? <a id="igLink" target="_blank" rel="noopener">@malluclips_hub</a> Follow ചെയ്ത് reel-ൽ <b>"MARS"</b> എന്ന് comment ചെയ്യൂ<br>
+  <span style="opacity:.7;font-size:12px">Follow ചെയ്തവരുടെ @username-ന് മാത്രം വീട് · 🏪 Shop വേണോ? DM ചെയ്യൂ</span>
 </footer>
 <script src="houses.js"></script>
-<script>
-(() => {
-  const C = window.COLONY, NS = 'http://www.w3.org/2000/svg';
-  const STREETS = ['Kasaragod','Kannur','Wayanad','Kozhikode','Malappuram','Palakkad','Thrissur','Ernakulam','Idukki','Kottayam','Alappuzha','Pathanamthitta','Kollam','Thiruvananthapuram'];
-  const PER = 24, PLOT = 46, GAP = 10, ROWH = 150, X0 = 160, Y0 = 520;
-  const WORLD = { w: X0 * 2 + PER * (PLOT + GAP), h: Y0 + STREETS.length * ROWH + 260 };
-  const svg = document.getElementById('map');
-  const el = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-  // ---------- assign plots: each house goes on its street (or the next free one) ----------
-  const plots = {}; // key street:index -> house
-  const byNum = {};
-  const streetFill = Object.fromEntries(STREETS.map((s) => [s, 0]));
-  for (const h of C.houses) {
-    let s = STREETS.includes(h.street) ? h.street : STREETS[(h.n - 1) % STREETS.length];
-    if (streetFill[s] >= PER) s = STREETS.find((x) => streetFill[x] < PER) || s;
-    const i = streetFill[s]++;
-    h._street = s; h._i = i; plots[s + ':' + i] = h; byNum[h.n] = h;
+const C = window.COLONY;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clean = (u) => String(u || '').trim().replace(/^@/, '').toLowerCase();
+const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2a0a06');
+scene.fog = new THREE.Fog('#5a1f10', 120, 260);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 8; controls.maxDistance = 170;
+const HOME = { pos: new THREE.Vector3(0, 70, 95), target: new THREE.Vector3(0, 0, 0) };
+camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
+
+scene.add(new THREE.HemisphereLight('#ffd9c0', '#5a1a0a', 0.9));
+const sun = new THREE.DirectionalLight('#fff0dd', 1.4); sun.position.set(60, 90, 40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 100, bottom: -100 }); scene.add(sun);
+
+// sky: stars + two moons
+const starGeo = new THREE.BufferGeometry(), sp = [];
+for (let i = 0; i < 1500; i++) { const r = 400, th = rnd(i) * Math.PI * 2, ph = rnd(i + 5) * Math.PI * 0.45; sp.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th)); }
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.2, fog: false })));
+const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.MeshBasicMaterial({ color: '#E2725B', fog: false })); moon.position.set(-160, 120, -300); scene.add(moon);
+
+// ground: bumpy red terrain
+const ground = new THREE.PlaneGeometry(600, 600, 120, 120); ground.rotateX(-Math.PI / 2);
+const gp = ground.attributes.position;
+for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i), d = Math.hypot(x, z);
+  const hill = d > 75 ? (Math.sin(x * 0.05) + Math.cos(z * 0.04)) * 3 + (d - 75) * 0.12 : 0; gp.setY(i, hill + Math.sin(x * 0.3 + z * 0.2) * 0.25); }
+ground.computeVertexNormals();
+const groundMesh = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: '#B9441A', roughness: 1 })); groundMesh.receiveShadow = true; scene.add(groundMesh);
+for (let i = 0; i < 40; i++) { const r = 3 + rnd(i) * 6; const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.3, 0), new THREE.MeshStandardMaterial({ color: '#7A2E12', roughness: 1 }));
+  const a = rnd(i + 2) * Math.PI * 2, d = 82 + rnd(i + 3) * 100; rock.position.set(Math.cos(a) * d, r * 0.1, Math.sin(a) * d); rock.castShadow = true; scene.add(rock); }
+
+// glass dome over the colony
+const dome = new THREE.Mesh(new THREE.SphereGeometry(78, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.MeshPhysicalMaterial({ color: '#9ff6ff', transparent: true, opacity: 0.08, roughness: 0, side: THREE.DoubleSide, depthWrite: false }));
+scene.add(dome);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(78, 0.5, 8, 96), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); ring.rotation.x = Math.PI / 2; scene.add(ring);
+
+// ---------- text sprites ----------
+function label(text, { color = '#FFFFFF', bg = 'rgba(0,0,0,0.55)', size = 48, scale = 1 } = {}) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  g.font = `800 ${size}px 'Noto Sans Malayalam', sans-serif`; const w = Math.ceil(g.measureText(text).width) + size;
+  c.width = w; c.height = size * 1.6; g.font = `800 ${size}px 'Noto Sans Malayalam', sans-serif`;
+  g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, c.width, c.height, size * 0.5); g.fill();
+  g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, c.height / 2 + 2);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); s.scale.set(c.width / c.height * 1.4 * scale, 1.4 * scale, 1); return s;
+}
+
+// ---------- landmarks ----------
+function rocket() {
+  const g = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: '#F4F1E8' }), red = new THREE.MeshStandardMaterial({ color: '#E63946' });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 14, 24), white); body.position.y = 9; g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5, 24), red); nose.position.y = 18.5; g.add(nose);
+  const win = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: '#2EF2FF', emissive: '#0a6a70' })); win.position.set(0, 12, 2.2); g.add(win);
+  for (let i = 0; i < 4; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 3), red); const a = i * Math.PI / 2; fin.position.set(Math.cos(a) * 2.6, 3.5, Math.sin(a) * 2.6); fin.rotation.y = -a; g.add(fin); }
+  g.traverse((m) => { m.castShadow = true; });
+  const l = label('KERALA-1 🚀', { color: '#FFD23F', size: 56, scale: 1.6 }); l.position.y = 24; g.add(l);
+  return g;
+}
+const rk = rocket(); scene.add(rk);
+const pad = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.4, 40), new THREE.MeshStandardMaterial({ color: '#555' })); pad.position.y = 0.2; pad.receiveShadow = true; scene.add(pad);
+function building(x, z, w, h, d, color, text) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color })); m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  const l = label(text, { color: '#2B0A05', bg: '#FFD23F', size: 52, scale: 1.4 }); l.position.set(x, h + 2.2, z); scene.add(l);
+}
+building(-62, -30, 10, 5, 7, '#FFD23F', 'ചായക്കട ☕');
+const field = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshStandardMaterial({ color: '#3BB273' })); field.rotation.x = -Math.PI / 2; field.position.set(55, 0.15, -40); scene.add(field);
+const fl = label('Football ⚽', { size: 52, scale: 1.4 }); fl.position.set(55, 4, -40); scene.add(fl);
+
+// ---------- plots in rings around the landing pad ----------
+const PLOTS = []; let n = 0;
+for (let r = 16; r <= 70; r += 7) { const count = Math.floor((2 * Math.PI * r) / 7.2);
+  for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 + r * 0.13; n++; PLOTS.push({ n, x: Math.cos(a) * r, z: Math.sin(a) * r, a }); } }
+const byNum = {}, byUser = {};
+C.houses.forEach((h) => { byNum[h.n] = h; byUser[clean(h.user)] = h; });
+const shopBySlot = Object.fromEntries(C.shops.map((s) => [s.slot, s]));
+
+const matHouse = new THREE.MeshStandardMaterial({ color: '#F4A582' }), matVip = new THREE.MeshStandardMaterial({ color: '#FFD23F', emissive: '#6a4a00', emissiveIntensity: 0.4 });
+const matRoof = new THREE.MeshStandardMaterial({ color: '#7A2E1A' }), matRoofVip = new THREE.MeshStandardMaterial({ color: '#B8860B' });
+const matEmpty = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.12 }), matEdge = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5 });
+const boxG = new THREE.BoxGeometry(4, 3, 4), roofG = new THREE.ConeGeometry(3.4, 2.2, 4), plotG = new THREE.BoxGeometry(4.2, 0.2, 4.2);
+const pickables = [];
+for (const p of PLOTS) {
+  const h = byNum[p.n], shop = shopBySlot[p.n], g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = -p.a + Math.PI / 2; g.userData = { plot: p };
+  if (h) {
+    const b = new THREE.Mesh(boxG, h.vip ? matVip : matHouse); b.position.y = 1.5; b.castShadow = true; b.receiveShadow = true; g.add(b);
+    const roof = new THREE.Mesh(roofG, h.vip ? matRoofVip : matRoof); roof.position.y = 4.1; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1.6, 0.1), new THREE.MeshStandardMaterial({ color: '#2B0A05' })); door.position.set(0, 0.8, 2.05); g.add(door);
+    const l = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 44 }); l.position.y = 7; g.add(l);
+    if (h.vip) { const c = label('👑', { bg: 'rgba(0,0,0,0)', size: 60, scale: 1.2 }); c.position.y = 8.8; g.add(c); }
+  } else if (shop) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4, 4.4), new THREE.MeshStandardMaterial({ color: shop.color || '#2EF2FF' })); b.position.y = 2; b.castShadow = true; g.add(b);
+    const l = label('🏪 ' + shop.name, { color: '#05202A', bg: '#2EF2FF', size: 44 }); l.position.y = 6.5; g.add(l);
+  } else {
+    const pl = new THREE.Mesh(plotG, matEmpty); pl.position.y = 0.15; g.add(pl);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(plotG), matEdge); e.position.y = 0.15; g.add(e);
   }
+  g.traverse((m) => { if (m.isMesh) pickables.push(m); });
+  scene.add(g); p.group = g;
+}
+const hl = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.25, 8, 40), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); hl.rotation.x = Math.PI / 2; hl.visible = false; scene.add(hl);
 
-  // ---------- draw the world ----------
-  const defs = el('defs');
-  defs.innerHTML = `
-    <radialGradient id="ground" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#D8643A"/><stop offset=".6" stop-color="#A5381A"/><stop offset="1" stop-color="#5A1A0A"/></radialGradient>
-    <radialGradient id="dome" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="#9FF6FF" stop-opacity=".35"/><stop offset="1" stop-color="#2EF2FF" stop-opacity=".06"/></radialGradient>
-    <filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-  const world = el('g');
-  el('rect', { x: -2000, y: -2000, width: WORLD.w + 4000, height: WORLD.h + 4000, fill: '#120302' }, world);
-  el('rect', { x: 0, y: 0, width: WORLD.w, height: WORLD.h, rx: 60, fill: 'url(#ground)' }, world);
-  for (let i = 0; i < 60; i++) el('ellipse', { cx: rnd(i) * WORLD.w, cy: rnd(i + 99) * WORLD.h, rx: 12 + rnd(i + 7) * 60, ry: 8 + rnd(i + 3) * 30, fill: '#00000022', stroke: '#ffffff10' }, world);
-  // the glass dome over the colony
-  el('rect', { x: 60, y: 300, width: WORLD.w - 120, height: WORLD.h - 360, rx: 140, fill: 'url(#dome)', stroke: '#2EF2FF66', 'stroke-width': 4 }, world);
-  // landmarks
-  const land = el('g', {}, world);
-  const rocket = el('g', { transform: `translate(${WORLD.w / 2 - 40},90)` }, land);
-  rocket.innerHTML = `<path d="M40 0 C70 30 75 90 70 150 L10 150 C5 90 10 30 40 0Z" fill="#F4F1E8" stroke="#2B0A05" stroke-width="4"/>
-    <circle cx="40" cy="70" r="16" fill="#2EF2FF" stroke="#2B0A05" stroke-width="4"/>
-    <path d="M10 120 L-12 165 L12 150Z M70 120 L92 165 L68 150Z" fill="#E63946"/><text x="40" y="198" text-anchor="middle" font-family="Anton" font-size="22" fill="#FFD23F">KERALA-1 🚀</text>`;
-  const lm = (x, y, w, h, color, label, sub) => {
-    const g = el('g', {}, land);
-    el('rect', { x, y, width: w, height: h, rx: 18, fill: color, stroke: '#2B0A05', 'stroke-width': 4 }, g);
-    const t = el('text', { x: x + w / 2, y: y + h / 2 + 6, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 800, fill: '#2B0A05' }, g); t.textContent = label;
-    if (sub) { const s = el('text', { x: x + w / 2, y: y + h / 2 + 30, 'text-anchor': 'middle', 'font-size': 14, fill: '#2B0A05' }, g); s.textContent = sub; }
+// ---------- UI ----------
+document.getElementById('day').textContent = `DAY ${C.day}`;
+document.getElementById('stats').textContent = `🏠 ${C.houses.length} വീടുകൾ · ${PLOTS.length - C.houses.length - C.shops.length} ഒഴിവ് · Updated ${C.updated}`;
+document.getElementById('igLink').href = `https://instagram.com/${C.instagram}`;
+const card = document.getElementById('card'), toastEl = document.getElementById('toast');
+function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2400); }
+
+let fly = null, autoSpin = false;
+function flyTo(pos, target, ms = 1200) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms }; }
+function showHouse(h) {
+  const p = PLOTS[h.n - 1]; if (!p) return;
+  const target = new THREE.Vector3(p.x, 2, p.z), out = new THREE.Vector3(p.x, 0, p.z).normalize();
+  flyTo(target.clone().add(out.multiplyScalar(30)).add(new THREE.Vector3(0, 18, 0)), target);
+  hl.position.set(p.x, 0.4, p.z); hl.visible = true;
+  card.innerHTML = `<div class="num">HOUSE #${h.n}${h.vip ? ' · 👑 VIP' : ''}</div><div class="who">@${esc(clean(h.user))}</div>
+    <div class="addr">Mallu Mars Colony 🔴 · DAY ${C.day}</div>
+    <div class="row"><button class="share" id="shareBtn">📤 Share</button><button class="close" id="closeBtn">✕</button></div>`;
+  card.classList.add('show'); history.replaceState(null, '', '?h=' + h.n);
+  document.getElementById('closeBtn').onclick = closeCard;
+  document.getElementById('shareBtn').onclick = async () => {
+    const url = location.origin + location.pathname + '?h=' + h.n, text = `എന്റെ വീട് Mars-ൽ ഉണ്ട്! 🚀 House #${h.n} · @${clean(h.user)}`;
+    try { if (navigator.share) await navigator.share({ title: 'Mallu Mars Colony', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); toast('Link copy ചെയ്തു ✅'); } } catch (e) {}
   };
-  lm(130, 330, 220, 120, '#FFD23F', 'ചായക്കട ☕', 'Mars branch');
-  lm(WORLD.w - 350, 330, 220, 120, '#7BE08A', 'Football ground ⚽', '');
-  lm(WORLD.w / 2 - 130, 330, 260, 120, '#FF8FB1', 'Landing Pad', 'ഇവിടെ ഇറങ്ങി 🛬');
+}
+function showEmpty(p) {
+  hl.position.set(p.x, 0.4, p.z); hl.visible = true;
+  card.innerHTML = `<div class="num">PLOT #${p.n} · ഒഴിവ്</div><div class="who">ഇത് നിങ്ങളുടേതാകാം 👀</div>
+    <div class="addr">@${esc(C.instagram)} Follow ചെയ്ത് reel-ൽ "MARS" എന്ന് comment ചെയ്യൂ</div>
+    <div class="row"><a class="ig" href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener">Follow</a><button class="close" id="closeBtn">✕</button></div>`;
+  card.classList.add('show'); document.getElementById('closeBtn').onclick = closeCard;
+}
+function closeCard() { card.classList.remove('show'); hl.visible = false; history.replaceState(null, '', location.pathname); }
 
-  // streets + plots
-  const plotEls = {};
-  STREETS.forEach((s, r) => {
-    const y = Y0 + r * ROWH;
-    el('rect', { x: X0 - 40, y: y + PLOT + 18, width: PER * (PLOT + GAP) + 60, height: 26, rx: 13, fill: '#5A1A0A88' }, world);
-    const lbl = el('text', { x: X0 - 40, y: y - 14, 'font-family': 'Anton', 'font-size': 26, fill: '#FFF4EC', opacity: .9 }, world);
-    lbl.textContent = `${s.toUpperCase()} STREET`;
-    for (let i = 0; i < PER; i++) {
-      const x = X0 + i * (PLOT + GAP), h = plots[s + ':' + i];
-      const shop = !h && C.shops.find((sh) => sh.street === s && sh.i === i);
-      const g = el('g', { class: 'plot', 'data-key': s + ':' + i, style: 'cursor:pointer' }, world);
-      if (h) {
-        const col = h.vip ? '#FFD23F' : '#F4A582';
-        el('path', { d: `M${x} ${y + 18} L${x + PLOT / 2} ${y} L${x + PLOT} ${y + 18} Z`, fill: h.vip ? '#B8860B' : '#7A2E1A' }, g);
-        el('rect', { x, y: y + 18, width: PLOT, height: PLOT - 6, rx: 4, fill: col, stroke: '#2B0A05', 'stroke-width': 2, filter: h.vip ? 'url(#glow)' : '' }, g);
-        el('rect', { x: x + PLOT / 2 - 6, y: y + PLOT - 6, width: 12, height: 18, fill: '#2B0A05' }, g);
-        const nm = el('text', { x: x + PLOT / 2, y: y + PLOT + 36, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: '#FFF4EC' }, g);
-        nm.textContent = h.name.length > 8 ? h.name.slice(0, 7) + '…' : h.name;
-      } else if (shop) {
-        el('rect', { x, y: y + 8, width: PLOT, height: PLOT + 4, rx: 6, fill: shop.color || '#2EF2FF', stroke: '#2B0A05', 'stroke-width': 2 }, g);
-        const nm = el('text', { x: x + PLOT / 2, y: y + PLOT + 36, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: '#2EF2FF' }, g);
-        nm.textContent = '🏪 ' + shop.name.slice(0, 6);
-      } else {
-        el('rect', { x: x + 2, y: y + 14, width: PLOT - 4, height: PLOT - 4, rx: 6, fill: '#ffffff14', stroke: '#ffffff66', 'stroke-dasharray': '5 4' }, g);
-        const q = el('text', { x: x + PLOT / 2, y: y + 14 + PLOT / 2 + 4, 'text-anchor': 'middle', 'font-size': 18, fill: '#ffffff88' }, g); q.textContent = '?';
-      }
-      plotEls[s + ':' + i] = { g, x, y };
-    }
-  });
-  const hl = el('rect', { x: 0, y: 0, width: PLOT + 20, height: PLOT + 30, rx: 10, fill: 'none', stroke: '#2EF2FF', 'stroke-width': 5, opacity: 0, filter: 'url(#glow)' }, world);
+// tap to open a house (ignore drags)
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; autoSpin = false; fly = null; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return;
+  let o = hit.object; while (o && !o.userData.plot) o = o.parent; if (!o) return;
+  const p = o.userData.plot, h = byNum[p.n]; h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
+});
+document.getElementById('searchForm').onsubmit = (e) => {
+  e.preventDefault(); const q = clean(document.getElementById('q').value); if (!q) return;
+  const num = parseInt(q.replace('#', ''), 10);
+  const h = byUser[q] || (Number.isFinite(num) && byNum[num]) || C.houses.find((x) => clean(x.user).includes(q));
+  document.getElementById('q').blur();
+  if (h) showHouse(h); else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
+};
+const zoom = (k) => { const d = camera.position.clone().sub(controls.target).multiplyScalar(k); const len = d.length(); if (len < 8 || len > 170) return; flyTo(controls.target.clone().add(d), controls.target.clone(), 300); };
+document.getElementById('zin').onclick = () => zoom(0.7);
+document.getElementById('zout').onclick = () => zoom(1.4);
+document.getElementById('zhome').onclick = () => { closeCard(); flyTo(HOME.pos.clone(), HOME.target.clone()); };
+document.getElementById('spin').onclick = () => { autoSpin = !autoSpin; };
 
-  // ---------- header text ----------
-  document.getElementById('day').textContent = `DAY ${C.day}`;
-  const filled = C.houses.length, total = PER * STREETS.length;
-  document.getElementById('stats').textContent = `🏠 ${filled} വീടുകൾ · ${total - filled} ഒഴിവ് · Updated ${C.updated}`;
-  document.getElementById('igLink').href = `https://instagram.com/${C.instagram}`;
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const qh = parseInt(new URLSearchParams(location.search).get('h'), 10);
 
-  // ---------- camera (pan / zoom / pinch) ----------
-  let vb = { x: 0, y: 0, w: WORLD.w, h: WORLD.h };
-  const home = () => { const ar = innerWidth / innerHeight; const w = ar < 1 ? 720 : Math.min(WORLD.w, 1400); return { x: (WORLD.w - w) / 2, y: ar < 1 ? -190 : -60, w, h: w / ar }; };
-  const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-  const fit = () => { const ar = innerWidth / innerHeight; vb.h = vb.w / ar; apply(); };
-  vb = home(); apply();
-  addEventListener('resize', fit);
-  let anim = null;
-  function flyTo(target, ms = 700) {
-    cancelAnimationFrame(anim); const from = { ...vb }, t0 = performance.now();
-    const step = (now) => { const u = Math.min(1, (now - t0) / ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      for (const k of ['x', 'y', 'w', 'h']) vb[k] = from[k] + (target[k] - from[k]) * e; apply(); if (u < 1) anim = requestAnimationFrame(step); };
-    anim = requestAnimationFrame(step);
-  }
-  function zoomAt(f, cx, cy) {
-    const r = svg.getBoundingClientRect(), px = vb.x + (cx - r.left) / r.width * vb.w, py = vb.y + (cy - r.top) / r.height * vb.h;
-    const nw = Math.min(WORLD.w * 1.6, Math.max(160, vb.w * f)), k = nw / vb.w;
-    vb = { x: px - (px - vb.x) * k, y: py - (py - vb.y) * k, w: nw, h: vb.h * k }; apply();
-  }
-  const pts = new Map(); let last = null, pinch = null, moved = 0;
-  svg.addEventListener('pointerdown', (e) => { svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); last = e; moved = 0; });
-  svg.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
-    if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (pinch) zoomAt(pinch / d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); pinch = d; moved += 10; return; }
-    const r = svg.getBoundingClientRect(); const dx = (e.clientX - last.clientX) / r.width * vb.w, dy = (e.clientY - last.clientY) / r.height * vb.h;
-    moved += Math.abs(e.clientX - last.clientX) + Math.abs(e.clientY - last.clientY);
-    vb.x -= dx; vb.y -= dy; apply(); last = e;
-  });
-  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (pts.size === 1) last = [...pts.values()][0]; };
-  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.15 : 0.87, e.clientX, e.clientY); }, { passive: false });
-  document.getElementById('zin').onclick = () => zoomAt(0.75, innerWidth / 2, innerHeight / 2);
-  document.getElementById('zout').onclick = () => zoomAt(1.33, innerWidth / 2, innerHeight / 2);
-  document.getElementById('zhome').onclick = () => flyTo(home());
-
-  // ---------- house card ----------
-  const card = document.getElementById('card');
-  function showHouse(h) {
-    const p = plotEls[h._street + ':' + h._i]; if (!p) return;
-    const ar = innerWidth / innerHeight, w = 420;
-    flyTo({ x: p.x + PLOT / 2 - w / 2, y: p.y + PLOT / 2 - (w / ar) / 2 + 60, w, h: w / ar });
-    hl.setAttribute('x', p.x - 10); hl.setAttribute('y', p.y - 8); hl.setAttribute('opacity', 1);
-    card.innerHTML = `<div class="num">HOUSE #${h.n}${h.vip ? ' · 👑 VIP' : ''}</div><div class="who">${esc(h.name)}</div>
-      <div class="addr">${esc(h._street)} Street, Mallu Mars Colony 🔴</div>
-      <div class="row"><button class="share" id="shareBtn">📤 Share</button><button class="close" id="closeBtn">✕</button></div>`;
-    card.classList.add('show');
-    history.replaceState(null, '', '?h=' + h.n);
-    document.getElementById('closeBtn').onclick = () => { card.classList.remove('show'); hl.setAttribute('opacity', 0); history.replaceState(null, '', location.pathname); };
-    document.getElementById('shareBtn').onclick = async () => {
-      const url = location.origin + location.pathname + '?h=' + h.n, text = `എന്റെ വീട് Mars-ൽ ഉണ്ട്! 🚀 House #${h.n}, ${h._street} Street`;
-      try { if (navigator.share) await navigator.share({ title: 'Mallu Mars Colony', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); toast('Link copy ചെയ്തു ✅'); } } catch (e) {}
-    };
-  }
-  function showEmpty(key) {
-    const [s] = key.split(':');
-    card.innerHTML = `<div class="num">ഒഴിവുള്ള PLOT</div><div class="who">ഇത് നിങ്ങളുടേതാകാം 👀</div>
-      <div class="addr">${esc(s)} Street · @${esc(C.instagram)} Follow ചെയ്ത് reel-ൽ പേര് comment ചെയ്യൂ</div>
-      <div class="row"><button class="close" id="closeBtn">✕</button></div>`;
-    card.classList.add('show'); document.getElementById('closeBtn').onclick = () => card.classList.remove('show');
-  }
-  svg.addEventListener('click', (e) => {
-    if (moved > 12) return; const g = e.target.closest('.plot'); if (!g) return;
-    const h = plots[g.dataset.key]; h ? showHouse(h) : showEmpty(g.dataset.key);
-  });
-  const toastEl = document.getElementById('toast');
-  function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2200); }
-
-  // ---------- search ----------
-  document.getElementById('searchForm').onsubmit = (e) => {
-    e.preventDefault(); const q = document.getElementById('q').value.trim().toLowerCase(); if (!q) return;
-    const n = parseInt(q.replace('#', ''), 10);
-    const h = (Number.isFinite(n) && byNum[n]) || C.houses.find((x) => x.name.toLowerCase() === q) || C.houses.find((x) => x.name.toLowerCase().includes(q));
-    if (h) showHouse(h); else toast('പേര് കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
-  };
-  const qh = parseInt(new URLSearchParams(location.search).get('h'), 10);
-  if (byNum[qh]) setTimeout(() => showHouse(byNum[qh]), 400);
-})();
+// ---------- loop ----------
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
+  if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
+  hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
+  controls.update(); renderer.render(scene, camera);
+});
+document.getElementById('loading').remove();
+if (byNum[qh]) setTimeout(() => showHouse(byNum[qh]), 500);
 </script>
 </body>
 </html>
