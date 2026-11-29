@@ -41,7 +41,9 @@
   .ig { background:linear-gradient(90deg,#FEDA75,#D62976,#4F5BD5); color:#fff; border-radius:999px; padding:10px 16px; font-weight:800; }
   .toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--card); border:1px solid var(--gold); padding:12px 18px; border-radius:14px; z-index:30; display:none; text-align:center; max-width:88vw; }
   #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-family:Anton, sans-serif; font-size:28px; color:var(--gold); z-index:40; background:#0d0202; }
-  .hint { position:fixed; left:14px; bottom:110px; z-index:10; font-size:12px; opacity:.75; background:var(--card); padding:6px 10px; border-radius:10px; }
+  #joy { position:fixed; left:22px; bottom:108px; z-index:12; width:120px; height:120px; border-radius:50%; background:rgba(0,0,0,.35); border:2px solid #2EF2FF88; touch-action:none; box-shadow:0 0 20px #2EF2FF33 inset; }
+  #knob { position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #9ff6ff, #2EF2FF 60%, #0a8a95); box-shadow:0 4px 14px #0008; pointer-events:none; }
+  .hint { position:fixed; left:14px; bottom:236px; z-index:10; font-size:12px; opacity:.75; background:var(--card); padding:6px 10px; border-radius:10px; }
 </style>
 </head>
 <body>
@@ -54,7 +56,8 @@
     <button class="go">🔍</button>
   </form>
 </header>
-<div class="hint">👆 തിരിക്കാൻ drag · 🤏 zoom</div>
+<div class="hint">🕹️ joystick: നടക്കാൻ · 👆 drag: ചുറ്റും നോക്കാൻ · 🤏 zoom</div>
+<div id="joy"><div id="knob"></div></div>
 <div class="ctrl"><button id="zin">+</button><button id="zout">−</button><button id="zhome">⌂</button><button id="spin">⟳</button></div>
 <div class="card" id="card"></div>
 <div class="toast" id="toast"></div>
@@ -69,12 +72,20 @@
 </script>
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MapControls } from 'three/addons/controls/MapControls.js';
 
 const C = window.COLONY;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = (u) => String(u || '').trim().replace(/^@/, '').toLowerCase();
 const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- the colony grows with its people: rings only as far as the houses reach ----------
+const FREE = 6; // glowing free slots shown after the last house
+const maxN = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
+const PLOTS = []; let n = 0, lastR = 16;
+for (let r = 16; n < maxN + FREE; r += 7) { const count = Math.floor((2 * Math.PI * r) / 7.2); lastR = r;
+  for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 + r * 0.13; n++; PLOTS.push({ n, x: Math.cos(a) * r, z: Math.sin(a) * r, a }); } }
+const DOME = lastR + 12;
 
 // ---------- scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -86,9 +97,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#2a0a06');
 scene.fog = new THREE.Fog('#5a1f10', 120, 260);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 600);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 8; controls.maxDistance = 170;
-const HOME = { pos: new THREE.Vector3(0, 70, 95), target: new THREE.Vector3(0, 0, 0) };
+// like a game: joystick / WASD = walk, drag = look around, pinch / wheel = zoom, two fingers / right-drag = slide
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.screenSpacePanning = false; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 8; controls.maxDistance = 220;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+const VIEW = Math.max(DOME, 50);
+const HOME = { pos: new THREE.Vector3(0, VIEW * 0.8 + 22, VIEW * 1.1 + 25), target: new THREE.Vector3(0, 0, 0) };
 camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
 
 scene.add(new THREE.HemisphereLight('#ffd9c0', '#5a1a0a', 0.9));
@@ -106,17 +121,17 @@ const moon = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.Mesh
 const ground = new THREE.PlaneGeometry(600, 600, 120, 120); ground.rotateX(-Math.PI / 2);
 const gp = ground.attributes.position;
 for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i), d = Math.hypot(x, z);
-  const hill = d > 75 ? (Math.sin(x * 0.05) + Math.cos(z * 0.04)) * 3 + (d - 75) * 0.12 : 0; gp.setY(i, hill + Math.sin(x * 0.3 + z * 0.2) * 0.25); }
+  const hill = d > DOME + 30 ? (Math.sin(x * 0.05) + Math.cos(z * 0.04)) * 3 + (d - DOME - 30) * 0.12 : 0; gp.setY(i, hill + Math.sin(x * 0.3 + z * 0.2) * 0.25); }
 ground.computeVertexNormals();
 const groundMesh = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: '#B9441A', roughness: 1 })); groundMesh.receiveShadow = true; scene.add(groundMesh);
 for (let i = 0; i < 40; i++) { const r = 3 + rnd(i) * 6; const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.3, 0), new THREE.MeshStandardMaterial({ color: '#7A2E12', roughness: 1 }));
-  const a = rnd(i + 2) * Math.PI * 2, d = 82 + rnd(i + 3) * 100; rock.position.set(Math.cos(a) * d, r * 0.1, Math.sin(a) * d); rock.castShadow = true; scene.add(rock); }
+  const a = rnd(i + 2) * Math.PI * 2, d = DOME + 34 + rnd(i + 3) * 100; rock.position.set(Math.cos(a) * d, r * 0.1, Math.sin(a) * d); rock.castShadow = true; scene.add(rock); }
 
 // glass dome over the colony
-const dome = new THREE.Mesh(new THREE.SphereGeometry(78, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
   new THREE.MeshPhysicalMaterial({ color: '#9ff6ff', transparent: true, opacity: 0.08, roughness: 0, side: THREE.DoubleSide, depthWrite: false }));
 scene.add(dome);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(78, 0.5, 8, 96), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); ring.rotation.x = Math.PI / 2; scene.add(ring);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(DOME, 0.5, 8, 96), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); ring.rotation.x = Math.PI / 2; scene.add(ring);
 
 // ---------- text sprites ----------
 function label(text, { color = '#FFFFFF', bg = 'rgba(0,0,0,0.55)', size = 48, scale = 1 } = {}) {
@@ -146,25 +161,26 @@ function building(x, z, w, h, d, color, text) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color })); m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
   const l = label(text, { color: '#2B0A05', bg: '#FFD23F', size: 52, scale: 1.4 }); l.position.set(x, h + 2.2, z); scene.add(l);
 }
-building(-62, -30, 10, 5, 7, '#FFD23F', 'ചായക്കട ☕');
-const field = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshStandardMaterial({ color: '#3BB273' })); field.rotation.x = -Math.PI / 2; field.position.set(55, 0.15, -40); scene.add(field);
-const fl = label('Football ⚽', { size: 52, scale: 1.4 }); fl.position.set(55, 4, -40); scene.add(fl);
+// the ചായക്കട and the football ground sit just outside the dome, so houses never cover them
+building(-(DOME + 14) * 0.75, -(DOME + 14) * 0.66, 10, 5, 7, '#FFD23F', 'ചായക്കട ☕');
+const fx = (DOME + 18) * 0.72, fz = -(DOME + 18) * 0.7;
+const field = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshStandardMaterial({ color: '#3BB273' })); field.rotation.x = -Math.PI / 2; field.position.set(fx, 0.15, fz); scene.add(field);
+const fl = label('Football ⚽', { size: 52, scale: 1.4 }); fl.position.set(fx, 4, fz); scene.add(fl);
 
-// ---------- plots in rings around the landing pad ----------
-const PLOTS = []; let n = 0;
-for (let r = 16; r <= 70; r += 7) { const count = Math.floor((2 * Math.PI * r) / 7.2);
-  for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 + r * 0.13; n++; PLOTS.push({ n, x: Math.cos(a) * r, z: Math.sin(a) * r, a }); } }
 const byNum = {}, byUser = {};
 C.houses.forEach((h) => { byNum[h.n] = h; byUser[clean(h.user)] = h; });
 const shopBySlot = Object.fromEntries(C.shops.map((s) => [s.slot, s]));
 
 const matHouse = new THREE.MeshStandardMaterial({ color: '#F4A582' }), matVip = new THREE.MeshStandardMaterial({ color: '#FFD23F', emissive: '#6a4a00', emissiveIntensity: 0.4 });
 const matRoof = new THREE.MeshStandardMaterial({ color: '#7A2E1A' }), matRoofVip = new THREE.MeshStandardMaterial({ color: '#B8860B' });
-const matEmpty = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.12 }), matEdge = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5 });
-const boxG = new THREE.BoxGeometry(4, 3, 4), roofG = new THREE.ConeGeometry(3.4, 2.2, 4), plotG = new THREE.BoxGeometry(4.2, 0.2, 4.2);
-const pickables = [];
+const matSlot = new THREE.MeshBasicMaterial({ color: '#2EF2FF', transparent: true, opacity: 0.25 }), matSlotRing = new THREE.MeshBasicMaterial({ color: '#2EF2FF' });
+const boxG = new THREE.BoxGeometry(4, 3, 4), roofG = new THREE.ConeGeometry(3.4, 2.2, 4), slotG = new THREE.CylinderGeometry(2.2, 2.2, 0.15, 32), slotRingG = new THREE.TorusGeometry(2.3, 0.12, 8, 40);
+const pickables = [], floaters = [];
 for (const p of PLOTS) {
-  const h = byNum[p.n], shop = shopBySlot[p.n], g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = -p.a + Math.PI / 2; g.userData = { plot: p };
+  const h = byNum[p.n], shop = shopBySlot[p.n];
+  const isFree = !h && !shop && p.n > maxN && p.n <= maxN + FREE;
+  if (!h && !shop && !isFree) continue; // no clutter: only houses, shops and a few free slots
+  const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = -p.a + Math.PI / 2; g.userData = { plot: p };
   if (h) {
     const b = new THREE.Mesh(boxG, h.vip ? matVip : matHouse); b.position.y = 1.5; b.castShadow = true; b.receiveShadow = true; g.add(b);
     const roof = new THREE.Mesh(roofG, h.vip ? matRoofVip : matRoof); roof.position.y = 4.1; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
@@ -175,8 +191,12 @@ for (const p of PLOTS) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4, 4.4), new THREE.MeshStandardMaterial({ color: shop.color || '#2EF2FF' })); b.position.y = 2; b.castShadow = true; g.add(b);
     const l = label('🏪 ' + shop.name, { color: '#05202A', bg: '#2EF2FF', size: 44 }); l.position.y = 6.5; g.add(l);
   } else {
-    const pl = new THREE.Mesh(plotG, matEmpty); pl.position.y = 0.15; g.add(pl);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(plotG), matEdge); e.position.y = 0.15; g.add(e);
+    // a free slot: a glowing hologram pad floating above the ground
+    const f = new THREE.Group(); f.position.y = 1.5;
+    f.add(new THREE.Mesh(slotG, matSlot));
+    const rg = new THREE.Mesh(slotRingG, matSlotRing); rg.rotation.x = Math.PI / 2; f.add(rg);
+    const plus = label('+ FREE', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 0.9 }); plus.position.y = 2.2; f.add(plus);
+    g.add(f); floaters.push({ f, n: p.n });
   }
   g.traverse((m) => { if (m.isMesh) pickables.push(m); });
   scene.add(g); p.group = g;
@@ -185,7 +205,7 @@ const hl = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.25, 8, 40), new THREE.M
 
 // ---------- UI ----------
 document.getElementById('day').textContent = `DAY ${C.day}`;
-document.getElementById('stats').textContent = `🏠 ${C.houses.length} വീടുകൾ · ${PLOTS.length - C.houses.length - C.shops.length} ഒഴിവ് · Updated ${C.updated}`;
+document.getElementById('stats').textContent = `🏠 ${C.houses.length} വീടുകൾ · ✨ ${FREE} free slots · Updated ${C.updated}`;
 document.getElementById('igLink').href = `https://instagram.com/${C.instagram}`;
 const card = document.getElementById('card'), toastEl = document.getElementById('toast');
 function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2400); }
@@ -242,14 +262,43 @@ document.getElementById('spin').onclick = () => { autoSpin = !autoSpin; };
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 const qh = parseInt(new URLSearchParams(location.search).get('h'), 10);
 
+// ---------- joystick + keyboard: walk the camera across the colony ----------
+const joy = document.getElementById('joy'), knob = document.getElementById('knob');
+const move = { x: 0, y: 0 }, keys = {};
+let joyId = null;
+function setKnob(dx, dy) { const r = 46, d = Math.hypot(dx, dy), k = d > r ? r / d : 1; dx *= k; dy *= k;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`; move.x = dx / r; move.y = dy / r; }
+joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); autoSpin = false; fly = null; e.stopPropagation(); });
+joy.addEventListener('pointermove', (e) => { if (e.pointerId !== joyId) return; const b = joy.getBoundingClientRect(); setKnob(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2); });
+const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; setKnob(0, 0); };
+joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+function walk(dt) {
+  let mx = move.x, my = move.y;
+  if (keys.w || keys.arrowup) my = -1; if (keys.s || keys.arrowdown) my = 1;
+  if (keys.a || keys.arrowleft) mx = -1; if (keys.d || keys.arrowright) mx = 1;
+  if (!mx && !my) return;
+  camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); right.crossVectors(fwd, UP).normalize();
+  const dist = camera.position.distanceTo(controls.target), speed = Math.max(12, dist * 0.9) * dt;
+  const step = fwd.multiplyScalar(-my * speed).add(right.multiplyScalar(mx * speed));
+  const next = controls.target.clone().add(step), lim = DOME + 40;
+  if (Math.hypot(next.x, next.z) > lim) return; // stay near the colony
+  camera.position.add(step); controls.target.add(step);
+}
+
 // ---------- loop ----------
 const clock = new THREE.Clock();
+let lastT = 0;
 renderer.setAnimationLoop(() => {
-  const t = clock.getElapsedTime();
+  const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
+  walk(dt);
   if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
   if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
   hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
+  for (const s of floaters) { s.f.position.y = 1.5 + Math.sin(t * 2 + s.n) * 0.5; s.f.rotation.y = t * 0.6; }
   controls.update(); renderer.render(scene, camera);
 });
 document.getElementById('loading').remove();
