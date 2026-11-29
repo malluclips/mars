@@ -8,6 +8,7 @@ window.COLONY = {
   houses: [
     { n: 1, user: 'sree_nandhannn', vip: true },
     { n: 2, user: 'abhyiihhhe', vip: true },
+    { n: 3, user: '_al._.ex___', vip: true },
   ],
   // sponsored shops: { slot: plot number, name: 'Shop name', link: 'https://instagram.com/...', color: '#hex' }
   shops: [],
