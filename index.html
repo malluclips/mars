@@ -43,6 +43,10 @@
   #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-family:Anton, sans-serif; font-size:28px; color:var(--gold); z-index:40; background:#0d0202; }
   #joy { position:fixed; left:22px; bottom:108px; z-index:12; width:120px; height:120px; border-radius:50%; background:rgba(0,0,0,.35); border:2px solid #2EF2FF88; touch-action:none; box-shadow:0 0 20px #2EF2FF33 inset; }
   #knob { position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #9ff6ff, #2EF2FF 60%, #0a8a95); box-shadow:0 4px 14px #0008; pointer-events:none; }
+  .chips { display:flex; gap:6px; margin-top:8px; overflow-x:auto; scrollbar-width:none; max-width:100%; padding-bottom:2px; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chips button { flex:none; padding:7px 12px; font-size:13px; background:var(--card); color:var(--ink); border:1px solid #ffffff33; white-space:nowrap; }
+  .chips button.on { background:var(--gold); color:#2B0A05; border-color:var(--gold); }
   .hint { position:fixed; left:14px; bottom:236px; z-index:10; font-size:12px; opacity:.75; background:var(--card); padding:6px 10px; border-radius:10px; }
 </style>
 </head>
@@ -55,6 +59,11 @@
     <input id="q" placeholder="@username തിരയൂ…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="go">🔍</button>
   </form>
+  <div class="chips" id="chips">
+    <button data-go="sky">🌌 Sky</button><button data-go="board">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
+    <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="ads">📢 Ad Boards</button>
+    <button data-go="houses">🏠 വീടുകൾ</button><button data-go="ground">⚽ Ground</button><button data-go="walk">🚶 Walk</button>
+  </div>
 </header>
 <div class="hint">🕹️ joystick: നടക്കാൻ · 👆 drag: ചുറ്റും നോക്കാൻ · 🤏 zoom</div>
 <div id="joy"><div id="knob"></div></div>
@@ -83,7 +92,7 @@ const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Ma
 const FREE = 6; // glowing free slots shown after the last house
 const maxN = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
 const PLOTS = []; let n = 0, lastR = 16;
-for (let r = 16; n < maxN + FREE; r += 7) { const count = Math.floor((2 * Math.PI * r) / 7.2); lastR = r;
+for (let r = 36; n < maxN + FREE; r += 7) { const count = Math.floor((2 * Math.PI * r) / 7.2); lastR = r;
   for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 + r * 0.13; n++; PLOTS.push({ n, x: Math.cos(a) * r, z: Math.sin(a) * r, a }); } }
 const DOME = lastR + 12;
 
@@ -155,14 +164,68 @@ function rocket() {
   const l = label('KERALA-1 🚀', { color: '#FFD23F', size: 56, scale: 1.6 }); l.position.y = 24; g.add(l);
   return g;
 }
-const rk = rocket(); scene.add(rk);
-const pad = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.4, 40), new THREE.MeshStandardMaterial({ color: '#555' })); pad.position.y = 0.2; pad.receiveShadow = true; scene.add(pad);
+const rk = rocket(); rk.position.set(0, 0, 17); scene.add(rk);
+const pad = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 0.4, 40), new THREE.MeshStandardMaterial({ color: '#555' })); pad.position.set(0, 0.2, 17); pad.receiveShadow = true; scene.add(pad);
 function building(x, z, w, h, d, color, text) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color })); m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
   const l = label(text, { color: '#2B0A05', bg: '#FFD23F', size: 52, scale: 1.4 }); l.position.set(x, h + 2.2, z); scene.add(l);
 }
-// the ചായക്കട and the football ground sit just outside the dome, so houses never cover them
-building(-(DOME + 14) * 0.75, -(DOME + 14) * 0.66, 10, 5, 7, '#FFD23F', 'ചായക്കട ☕');
+// ---------- the village square (inside the ring of houses) ----------
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, ...o });
+function add(geo, mat, x, y, z, g = scene) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; }
+const faceCenter = (g, x, z) => { g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z); };
+// plaza floor + ring road + street lamps
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(28, 64), M('#8E3A1C', { roughness: 1 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.05; plaza.receiveShadow = true; scene.add(plaza);
+const road = new THREE.Mesh(new THREE.RingGeometry(29, 33, 96), M('#3a2a26', { roughness: 1 })); road.rotation.x = -Math.PI / 2; road.position.y = 0.07; road.receiveShadow = true; scene.add(road);
+const lampGlow = M('#FFE9A8', { emissive: '#FFD23F', emissiveIntensity: 1.2 });
+for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.26, x = Math.cos(a) * 28.2, z = Math.sin(a) * 28.2;
+  add(new THREE.CylinderGeometry(0.15, 0.2, 5, 8), M('#222'), x, 2.5, z); add(new THREE.SphereGeometry(0.5, 12, 8), lampGlow, x, 5.2, z); }
+// ചായക്കട: hut, awning, counter, benches, a big tea glass sign
+const PL = { chaya: [-16, -11], palace: [16, -11], board: [0, -21], adL: [-20, 11], adR: [20, 11] };
+{ const g = new THREE.Group(); faceCenter(g, ...PL.chaya); scene.add(g);
+  add(new THREE.BoxGeometry(8, 4.5, 6), M('#F2C14E'), 0, 2.25, -1, g);
+  const aw = add(new THREE.BoxGeometry(9, 0.3, 3.4), M('#2E8B57'), 0, 4.2, 3.3, g); aw.rotation.x = -0.25;
+  add(new THREE.BoxGeometry(6, 1.3, 1.2), M('#7A3B12'), 0, 0.65, 2.6, g);
+  for (const bx of [-3, 3]) add(new THREE.BoxGeometry(2.6, 0.3, 0.9), M('#5a2a10'), bx, 0.75, 6, g);
+  add(new THREE.CylinderGeometry(0.7, 0.55, 1.6, 16), M('#FFE0B2', { transparent: true, opacity: 0.9 }), 0, 6.1, -1, g);
+  add(new THREE.CylinderGeometry(0.62, 0.5, 1.1, 16), M('#8B4513'), 0, 5.95, -1, g);
+  const l = label('ചായക്കട ☕', { color: '#2B0A05', bg: '#FFD23F', size: 52, scale: 1.4 }); l.position.y = 8.4; g.add(l); }
+// VIP palace: white hall, gold pillars and dome
+{ const g = new THREE.Group(); faceCenter(g, ...PL.palace); scene.add(g);
+  add(new THREE.BoxGeometry(11, 6, 7), M('#F4F1E8'), 0, 3, -1, g);
+  add(new THREE.SphereGeometry(3.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M('#FFD23F', { metalness: 0.4, roughness: 0.3, emissive: '#6a4a00', emissiveIntensity: 0.3 }), 0, 6, -1, g);
+  for (const px of [-4.5, -1.5, 1.5, 4.5]) add(new THREE.CylinderGeometry(0.4, 0.4, 5.6, 12), M('#FFD23F', { metalness: 0.4, roughness: 0.4 }), px, 2.8, 3, g);
+  add(new THREE.BoxGeometry(11, 0.5, 1.2), M('#FFD23F'), 0, 5.8, 3, g);
+  const l = label('👑 VIP Palace', { color: '#2B0A05', bg: '#FFD23F', size: 52, scale: 1.4 }); l.position.y = 11; g.add(l); }
+// notice board: every resident's name, like a village board
+function boardTexture() {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d');
+  g.fillStyle = '#1d3b2a'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#8B5A2B'; g.lineWidth = 36; g.strokeRect(18, 18, c.width - 36, c.height - 36);
+  g.textAlign = 'center'; g.fillStyle = '#FFD23F'; g.font = "800 72px 'Noto Sans Malayalam', sans-serif"; g.fillText('MARS NOTICE BOARD', c.width / 2, 120);
+  g.fillStyle = '#ffffffcc'; g.font = "500 40px 'Noto Sans Malayalam', sans-serif"; g.fillText(`DAY ${C.day} · ${C.houses.length} താമസക്കാർ 🏠`, c.width / 2, 180);
+  const list = [...C.houses].sort((a, b) => a.n - b.n), per = 12, cols = 3, max = per * cols;
+  g.textAlign = 'left'; g.font = "700 42px sans-serif";
+  list.slice(0, max).forEach((h, i) => { const col = Math.floor(i / per), row = i % per;
+    g.fillStyle = h.vip ? '#FFD23F' : '#ffffff'; g.fillText(`${h.n}. @${clean(h.user)}${h.vip ? ' 👑' : ''}`, 90 + col * 500, 260 + row * 58); });
+  if (list.length > max) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.fillText(`+ ${list.length - max} പേർ കൂടി`, c.width / 2, 975); }
+  if (!list.length) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.font = "800 56px 'Noto Sans Malayalam', sans-serif"; g.fillText('ആദ്യത്തെ താമസക്കാരൻ നിങ്ങളാകാം 👀', c.width / 2, 520); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+{ const g = new THREE.Group(); faceCenter(g, ...PL.board); scene.add(g);
+  for (const px of [-7.6, 7.6]) add(new THREE.BoxGeometry(0.6, 9, 0.6), M('#5a2a10'), px, 4.5, 0, g);
+  const bm = new THREE.MeshStandardMaterial({ map: boardTexture() }); g.userData.mat = bm;
+  add(new THREE.BoxGeometry(16, 10, 0.4), bm, 0, 7, 0.1, g); window.__boardMat = bm; }
+// ad boards: billboards for sponsors
+function adTexture(i) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 1024, 512); gr.addColorStop(0, i ? '#D62976' : '#4F5BD5'); gr.addColorStop(1, i ? '#FEDA75' : '#2EF2FF'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = "800 96px 'Noto Sans Malayalam', sans-serif"; g.fillText('📢 AD SPACE', 512, 210);
+  g.font = "700 54px 'Noto Sans Malayalam', sans-serif"; g.fillText(`നിങ്ങളുടെ Ad ഇവിടെ · DM @${C.instagram}`, 512, 330);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+[PL.adL, PL.adR].forEach(([x, z], i) => { const g = new THREE.Group(); faceCenter(g, x, z); scene.add(g);
+  for (const px of [-4, 4]) add(new THREE.CylinderGeometry(0.25, 0.25, 8, 8), M('#444'), px, 4, 0, g);
+  add(new THREE.BoxGeometry(11, 5.5, 0.3), new THREE.MeshBasicMaterial({ map: adTexture(i) }), 0, 8, 0, g); });
 const fx = (DOME + 18) * 0.72, fz = -(DOME + 18) * 0.7;
 const field = new THREE.Mesh(new THREE.PlaneGeometry(26, 16), new THREE.MeshStandardMaterial({ color: '#3BB273' })); field.rotation.x = -Math.PI / 2; field.position.set(fx, 0.15, fz); scene.add(field);
 const fl = label('Football ⚽', { size: 52, scale: 1.4 }); fl.position.set(fx, 4, fz); scene.add(fl);
@@ -203,9 +266,48 @@ for (const p of PLOTS) {
 }
 const hl = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.25, 8, 40), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); hl.rotation.x = Math.PI / 2; hl.visible = false; scene.add(hl);
 
+// ---------- the people: every resident walks around the village as an astronaut ----------
+const SPOTS = [[-16, -5], [-12, -6], [16, -5], [0, -15], [3, -14], [-6, 4], [6, 4], [0, 2], [-15, 7], [15, 7], [-8, -9], [9, -2]];
+const SUITS = ['#F4F1E8', '#2EF2FF', '#FF6B6B', '#7CFC9A', '#B39DFF', '#FFA94D'];
+const visorM = M('#0b2a33', { metalness: 0.8, roughness: 0.15, emissive: '#0a6a70', emissiveIntensity: 0.35 });
+const people = [];
+C.houses.forEach((h, i) => {
+  const p = PLOTS[h.n - 1]; if (!p) return;
+  const suit = M(h.vip ? '#FFD23F' : SUITS[i % SUITS.length], h.vip ? { metalness: 0.3, roughness: 0.4 } : {});
+  const g = new THREE.Group();
+  const body = add(new THREE.CapsuleGeometry(0.55, 0.9, 4, 12), suit, 0, 1.55, 0, g);
+  add(new THREE.SphereGeometry(0.6, 16, 12), suit, 0, 2.75, 0, g);
+  add(new THREE.SphereGeometry(0.42, 16, 12, 0, Math.PI), visorM, 0, 2.78, 0.28, g);
+  add(new THREE.BoxGeometry(0.8, 0.9, 0.35), M('#cccccc'), 0, 1.7, -0.6, g); // backpack
+  const legL = add(new THREE.BoxGeometry(0.32, 0.8, 0.32), suit, -0.25, 0.45, 0, g), legR = add(new THREE.BoxGeometry(0.32, 0.8, 0.32), suit, 0.25, 0.45, 0, g);
+  const name = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 40, scale: 0.75 }); name.position.y = 4; g.add(name);
+  const home = [p.x * 0.86, p.z * 0.86];
+  g.position.set(home[0], 0, home[1]); scene.add(g);
+  g.traverse((m) => { if (m.isMesh) { m.userData.person = h; pickables.push(m); } });
+  people.push({ g, body, legL, legR, home, h, tgt: null, wait: rnd(i + 7) * 3, speed: 2.4 + rnd(i + 9) * 1.4, ph: rnd(i) * 6 });
+});
+function stepPeople(dt, t) {
+  for (const P of people) {
+    if (P.wait > 0) { P.wait -= dt; P.legL.rotation.x = P.legR.rotation.x = 0; continue; }
+    if (!P.tgt) { const k = Math.floor(Math.random() * (SPOTS.length + 2)); const s = SPOTS[k] || P.home; P.tgt = [s[0] + (Math.random() - 0.5) * 3, s[1] + (Math.random() - 0.5) * 3]; }
+    const dx = P.tgt[0] - P.g.position.x, dz = P.tgt[1] - P.g.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.4) { P.tgt = null; P.wait = 1.5 + Math.random() * 4; continue; }
+    const s = Math.min(d, P.speed * dt); P.g.position.x += dx / d * s; P.g.position.z += dz / d * s;
+    P.g.rotation.y = Math.atan2(dx, dz);
+    const sw = Math.sin(t * 9 + P.ph); P.legL.rotation.x = sw * 0.6; P.legR.rotation.x = -sw * 0.6; P.body.position.y = 1.55 + Math.abs(sw) * 0.08;
+  }
+}
+// little rovers on the ring road (no names: they are robots, not residents)
+const rovers = [];
+for (let i = 0; i < 4; i++) { const g = new THREE.Group();
+  add(new THREE.BoxGeometry(2.2, 0.8, 1.4), M(['#E63946', '#F4F1E8', '#2EF2FF', '#FFD23F'][i]), 0, 0.9, 0, g);
+  for (const [wx, wz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) { const w = add(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 12), M('#222'), wx, 0.35, wz, g); w.rotation.x = Math.PI / 2; }
+  add(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), M('#999'), 0.6, 1.8, 0, g); add(new THREE.SphereGeometry(0.15, 8, 6), lampGlow, 0.6, 2.4, 0, g);
+  scene.add(g); rovers.push({ g, a: i / 4 * Math.PI * 2, s: (i % 2 ? -1 : 1) * (0.12 + i * 0.02) }); }
+
 // ---------- UI ----------
 document.getElementById('day').textContent = `DAY ${C.day}`;
-document.getElementById('stats').textContent = `🏠 ${C.houses.length} വീടുകൾ · ✨ ${FREE} free slots · Updated ${C.updated}`;
+document.getElementById('stats').textContent = `👥 ${C.houses.length} താമസക്കാർ · 🏠 ${C.houses.length} വീടുകൾ · ✨ ${FREE} free slots · Updated ${C.updated}`;
 document.getElementById('igLink').href = `https://instagram.com/${C.instagram}`;
 const card = document.getElementById('card'), toastEl = document.getElementById('toast');
 function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2400); }
@@ -243,7 +345,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return;
+  if (hit.object.userData.person) { showHouse(hit.object.userData.person); return; }
   let o = hit.object; while (o && !o.userData.plot) o = o.parent; if (!o) return;
+  if (!o.userData.plot) return;
   const p = o.userData.plot, h = byNum[p.n]; h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
 });
 document.getElementById('searchForm').onsubmit = (e) => {
@@ -258,6 +362,21 @@ document.getElementById('zin').onclick = () => zoom(0.7);
 document.getElementById('zout').onclick = () => zoom(1.4);
 document.getElementById('zhome').onclick = () => { closeCard(); flyTo(HOME.pos.clone(), HOME.target.clone()); };
 document.getElementById('spin').onclick = () => { autoSpin = !autoSpin; };
+// quick-jump chips
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+function viewOf(x, z, dist = 20, up = 9, ty = 3) { const t = V3(x, ty, z), back = V3(-x, 0, -z).normalize(); return [t.clone().add(back.multiplyScalar(dist)).setY(up + ty), t]; }
+const GO = {
+  sky: () => [HOME.pos.clone(), HOME.target.clone()],
+  board: () => viewOf(...PL.board, 15, 3, 6), chaya: () => viewOf(...PL.chaya, 13, 7), palace: () => [V3(-3, 13, 7), V3(16, 4, -11)],
+  rocket: () => [V3(-20, 11, -4), V3(0, 10, 17)], ads: () => [V3(6, 7, 2), V3(-20, 7, 11)],
+  houses: () => [V3(0, 60, 75), V3(0, 0, 10)], ground: () => viewOf(fx, fz, 26, 14, 0),
+  walk: () => [V3(-4, 3.4, 14), V3(-16, 4, -11)],
+};
+document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => {
+  closeCard(); autoSpin = false; const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400);
+  document.querySelectorAll('#chips button').forEach((x) => x.classList.toggle('on', x === b));
+});
+controls.minDistance = 3;
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 const qh = parseInt(new URLSearchParams(location.search).get('h'), 10);
@@ -298,6 +417,8 @@ renderer.setAnimationLoop(() => {
     camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
   if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
   hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
+  stepPeople(dt, t);
+  for (const r of rovers) { r.a += r.s * dt; r.g.position.set(Math.cos(r.a) * 31, 0, Math.sin(r.a) * 31); r.g.rotation.y = -r.a + (r.s > 0 ? 0 : Math.PI); }
   for (const s of floaters) { s.f.position.y = 1.5 + Math.sin(t * 2 + s.n) * 0.5; s.f.rotation.y = t * 0.6; }
   controls.update(); renderer.render(scene, camera);
 });
