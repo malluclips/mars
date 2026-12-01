@@ -114,7 +114,9 @@ const B = 44, ROAD = 12, BLK = B - ROAD;          // block pitch 44 = 32 m block
 const FREE = 6;                                   // glowing free plots after the last house
 const maxN = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
 const RES = { '0,0': 'plaza', '1,0': 'palace', '-1,0': 'rocket' };
-let N = 5; while ((N * N - 3) * 4 < maxN + FREE + 12) N += 2;   // the town grows with its people
+const VIPN = 10;                                  // houses #1-10 are VIP: each gets a whole block (estate) with space around it
+const needNormal = Math.max(0, maxN - VIPN) + FREE + 12;
+let N = 5; while (N * N - 3 < VIPN + Math.ceil(needNormal / 4)) N += 2;   // the town grows with its people
 const H = (N - 1) / 2;
 const EDGE = H * B + BLK / 2 + ROAD;              // outer edge of the ring road
 const ROADS = [-(EDGE - ROAD / 2)]; for (let k = -H; k < H; k++) ROADS.push((k + 0.5) * B); ROADS.push(EDGE - ROAD / 2);
@@ -122,7 +124,9 @@ const blocks = [];
 for (let i = -H; i <= H; i++) for (let j = -H; j <= H; j++) if (!RES[`${i},${j}`]) blocks.push([i, j]);
 blocks.sort((a, b) => (Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1]))) || (Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])));
 const PLOTS = []; let n = 0;
-for (const [i, j] of blocks) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) { n++; PLOTS.push({ n, x: i * B + ox, z: j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 }); }
+// VIP estates: the 10 blocks nearest the plaza, one mansion in the middle of each, front facing the plaza
+blocks.slice(0, VIPN).forEach(([i, j]) => { n++; PLOTS.push({ n, x: i * B, z: j * B, vip: true, face: j < 0 ? 0 : j > 0 ? Math.PI : i < 0 ? Math.PI / 2 : -Math.PI / 2 }); });
+for (const [i, j] of blocks.slice(VIPN)) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) { n++; PLOTS.push({ n, x: i * B + ox, z: j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 }); }
 const RX = EDGE + 50;                              // airport runway (east, outside town)
 const FX = -(EDGE + 50);                           // football ground (west, outside town)
 
@@ -389,6 +393,9 @@ let MANSION = null;
 function vipVilla(g, h) {
   if (!MANSION) MANSION = buildMansion();
   for (const part of MANSION) { const m = new THREE.Mesh(part.geo, part.mat); m.castShadow = m.receiveShadow = part.shadow; g.add(m); }
+  // the estate: dark marble ground with a gold border around the whole block
+  add(new THREE.BoxGeometry(30, 0.1, 30), M('#2e2420', { roughness: 0.5 }), 0, 0.05, 0, g, false);
+  for (const [w, d, x, z] of [[30, 0.5, 0, 15], [30, 0.5, 0, -15], [0.5, 30, 15, 0], [0.5, 30, -15, 0]]) add(new THREE.BoxGeometry(w, 0.25, d), GOLD, x, 0.12, z, g, false);
   const beam = add(new THREE.CylinderGeometry(1.2, 2.6, 60, 20, 1, true), beamMat, 0, 46, -3, g, false);   // gold light beam into the sky
   const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 17.2, -3); g.add(vip);
   const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 18.9, -3); g.add(l);
@@ -396,12 +403,15 @@ function vipVilla(g, h) {
   const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 25.6, -3); g.add(crown);
   vipFX.push({ crown, beam, base: 25.6, ph: rnd(h.n) * 6 });
 }
-const padPlots = [];
-for (const p of PLOTS) if (!byNum[p.n] && !shopBySlot[p.n]) padPlots.push(p);
-const pads = new THREE.InstancedMesh(new THREE.BoxGeometry(13, 0.12, 13), M('#8E3A1C', { roughness: 1 }), Math.max(1, padPlots.length));
 const tmp = new THREE.Object3D();
-padPlots.forEach((p, i) => { tmp.position.set(p.x, 0.36, p.z); tmp.updateMatrix(); pads.setMatrixAt(i, tmp.matrix); });
-pads.count = padPlots.length; pads.receiveShadow = true; pads.userData.padPlots = padPlots; scene.add(pads); pickables.push(pads);
+function padMesh(list, size, mat) {
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(size, 0.12, size), mat, Math.max(1, list.length));
+  list.forEach((p, i) => { tmp.position.set(p.x, 0.36, p.z); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); });
+  m.count = list.length; m.receiveShadow = true; m.userData.padPlots = list; scene.add(m); pickables.push(m); return m;
+}
+const emptyPlots = PLOTS.filter((p) => !byNum[p.n] && !shopBySlot[p.n]);
+padMesh(emptyPlots.filter((p) => !p.vip), 13, M('#8E3A1C', { roughness: 1 }));
+padMesh(emptyPlots.filter((p) => p.vip), 28, M('#5a4318', { roughness: 0.6, emissive: '#3a2a00', emissiveIntensity: 0.3 }));   // empty VIP estates: golden ground
 const matSlot = new THREE.MeshBasicMaterial({ color: '#2EF2FF', transparent: true, opacity: 0.25 }), matSlotRing = new THREE.MeshBasicMaterial({ color: '#2EF2FF' });
 for (const p of PLOTS) {
   const h = byNum[p.n], shop = shopBySlot[p.n];
@@ -423,7 +433,8 @@ for (const p of PLOTS) {
     const f = new THREE.Group(); f.position.y = 1.5;
     f.add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.15, 32), matSlot));
     const rg = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.15, 8, 40), matSlotRing); rg.rotation.x = Math.PI / 2; f.add(rg);
-    const plus = label('+ FREE', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 1 }); plus.position.y = 2.4; f.add(plus);
+    const plus = p.vip ? label('👑 VIP FREE', { color: '#2B0A05', bg: '#FFD23F', size: 40, scale: 1.3 }) : label('+ FREE', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 1 });
+    plus.position.y = 2.4; f.add(plus);
     g.add(f); floaters.push({ f, n: p.n });
   }
   g.traverse((m) => { if (m.isMesh) pickables.push(m); });
@@ -537,7 +548,10 @@ let fly = null, autoSpin = false;
 function flyTo(pos, target, ms = 1200) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms }; }
 function showHouse(h, speak = true) {
   const p = PLOTS[h.n - 1]; if (!p) return;
-  if (ply.mode === 'map') { const t = V3(p.x, 3, p.z), out = V3(Math.sign(p.x) || 1, 0, Math.sign(p.z) || 1).normalize(); flyTo(t.clone().add(out.multiplyScalar(30)).add(V3(0, 22, 0)), t); }
+  if (ply.mode === 'map') {   // fly to the FRONT of the house
+    const t = V3(p.x, p.vip ? 8 : 3, p.z), out = V3(Math.sin(p.face), 0, Math.cos(p.face)), d = p.vip ? 38 : 30;
+    flyTo(t.clone().add(out.multiplyScalar(d)).add(V3(0, p.vip ? 20 : 22, 0)), t);
+  }
   hl.position.set(p.x, 0.5, p.z); hl.visible = true;
   const url = dpUrl(h), vc = h.vip ? ' vip' : '';
   const pic = url ? `<img class="dp${vc}" src="${url}" alt="" onerror="this.outerHTML='<div class=&quot;dp ava${vc}&quot;>${initial(h)}</div>'">` : `<div class="dp ava${vc}">${initial(h)}</div>`;
@@ -556,7 +570,7 @@ function showHouse(h, speak = true) {
 }
 function showEmpty(p) {
   hl.position.set(p.x, 0.5, p.z); hl.visible = true;
-  card.innerHTML = `<div class="num">PLOT #${p.n} · ഒഴിവ്</div><div class="who">ഇത് നിങ്ങളുടേതാകാം 👀</div>
+  card.innerHTML = `<div class="num">${p.vip ? '👑 VIP ' : ''}PLOT #${p.n} · ഒഴിവ്</div><div class="who">ഇത് നിങ്ങളുടേതാകാം 👀</div>
     <div class="addr">@${esc(C.instagram)} Follow ചെയ്ത് reel-ൽ "MARS" എന്ന് comment ചെയ്യൂ</div>
     <div class="row"><a class="ig" href="https://instagram.com/${esc(C.instagram)}" target="_blank" rel="noopener">Follow</a><button class="close" id="closeBtn">✕</button></div>`;
   card.classList.add('show'); document.getElementById('closeBtn').onclick = closeCard;
@@ -569,7 +583,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return;
   if (hit.object.userData.person) { showHouse(hit.object.userData.person); return; }
-  if (hit.object === pads) { const p = pads.userData.padPlots[hit.instanceId]; if (p) showEmpty(p); return; }
+  if (hit.object.userData.padPlots) { const p = hit.object.userData.padPlots[hit.instanceId]; if (p) showEmpty(p); return; }
   let o = hit.object; while (o && !o.userData.plot) o = o.parent; if (!o) return;
   const p = o.userData.plot, h = byNum[p.n]; h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
 });
