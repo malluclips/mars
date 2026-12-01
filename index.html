@@ -48,6 +48,11 @@
   @keyframes pop { from { transform:translate(-50%, 20px); opacity:0 } }
   .num { font-family:Anton, sans-serif; color:var(--gold); font-size:15px; letter-spacing:1px; }
   .who { font-size:24px; font-weight:800; margin:2px 0; word-break:break-all; }
+  .whorow { display:flex; gap:12px; align-items:center; }
+  .dp { flex:none; width:68px; height:68px; border-radius:50%; object-fit:cover; border:3px solid var(--cyan); background:#2B0A05; }
+  .dp.vip { border-color:var(--gold); box-shadow:0 0 16px #FFD23F88; }
+  .ava { display:flex; align-items:center; justify-content:center; font-family:Anton, sans-serif; font-size:30px; color:#fff; }
+  .optout { margin-top:8px; font-size:11px; opacity:.6; text-align:center; }
   .addr { opacity:.85; font-size:14px; }
   .row { display:flex; gap:8px; margin-top:12px; }
   .row button, .row a { flex:1; text-align:center; text-decoration:none; }
@@ -191,6 +196,32 @@ function label(text, { color = '#FFFFFF', bg = 'rgba(0,0,0,0.55)', size = 48, sc
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); s.scale.set(c.width / c.height * 1.4 * scale, 1.4 * scale, 1); return s;
 }
+// ---------- residents' Instagram DP (saved as dp/<username>.png) + their name read aloud ----------
+const dpUrl = (h) => (h.dp ? `dp/${encodeURIComponent(clean(h.user))}.png` : null);
+const initial = (h) => (clean(h.user).replace(/[^a-z0-9]/g, '').charAt(0) || '?').toUpperCase();
+function dpSprite(h, scale, ring) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (img) => {
+    g.clearRect(0, 0, 256, 256); g.save(); g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.fillStyle = '#2B0A05'; g.fill(); g.clip();
+    if (img) g.drawImage(img, 16, 16, 224, 224);
+    else { g.fillStyle = '#fff'; g.font = "120px Anton, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(initial(h), 128, 136); }
+    g.restore(); g.lineWidth = 14; g.strokeStyle = ring; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke(); tex.needsUpdate = true;
+  };
+  draw(null);
+  const url = dpUrl(h); if (url) { const img = new Image(); img.onload = () => draw(img); img.src = url; }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); s.scale.set(scale, scale, 1); return s;
+}
+const speakable = (u) => clean(u).replace(/[._]+/g, ' ').replace(/(\d+)/g, ' $1 ').replace(/\s+/g, ' ').trim();
+function sayName(h) {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices(), ml = vs.find((v) => /^ml/i.test(v.lang)), en = vs.find((v) => /en[-_]IN/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang));
+  const name = speakable(h.user);
+  const u = new SpeechSynthesisUtterance(ml ? `${name}! മാഴ്സിലേക്ക് സ്വാഗതം!${h.vip ? ' വി ഐ പി വീട്!' : ''}` : `${name}! Welcome to Mars${h.vip ? ', V I P house' : ''}!`);
+  const v = ml || en; if (v) { u.voice = v; u.lang = v.lang; }
+  u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
 { const gate = new THREE.Group(); gate.position.set(0, 0, EDGE + 1); scene.add(gate);
   for (const gx of [-9, 9]) add(new THREE.BoxGeometry(1.2, 9, 1.2), M('#F4F1E8'), gx, 4.5, 0, gate);
   add(new THREE.BoxGeometry(19.2, 1.4, 1.4), M('#E63946'), 0, 9.4, 0, gate);
@@ -359,10 +390,11 @@ function vipVilla(g, h) {
   if (!MANSION) MANSION = buildMansion();
   for (const part of MANSION) { const m = new THREE.Mesh(part.geo, part.mat); m.castShadow = m.receiveShadow = part.shadow; g.add(m); }
   const beam = add(new THREE.CylinderGeometry(1.2, 2.6, 60, 20, 1, true), beamMat, 0, 46, -3, g, false);   // gold light beam into the sky
-  const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 20.5, -3); g.add(crown);
-  const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 18.2, -3); g.add(vip);
-  const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 16.6, -3); g.add(l);
-  vipFX.push({ crown, beam, base: 20.5, ph: rnd(h.n) * 6 });
+  const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 17.2, -3); g.add(vip);
+  const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 18.9, -3); g.add(l);
+  const d = dpSprite(h, 4.2, '#FFD23F'); d.position.set(0, 22.3, -3); g.add(d);
+  const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 25.6, -3); g.add(crown);
+  vipFX.push({ crown, beam, base: 25.6, ph: rnd(h.n) * 6 });
 }
 const padPlots = [];
 for (const p of PLOTS) if (!byNum[p.n] && !shopBySlot[p.n]) padPlots.push(p);
@@ -382,6 +414,7 @@ for (const p of PLOTS) {
     const roof = add(roofG, matRoof, 0, 5.5, 0, g); roof.rotation.y = Math.PI / 4;
     add(doorG, doorMat, 0, 1.2, 3.52, g, false); add(winG, winMat, -2.2, 2.4, 3.52, g, false); add(winG, winMat, 2.2, 2.4, 3.52, g, false);
     const l = label('@' + clean(h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9; g.add(l);
+    const d = dpSprite(h, 3, '#2EF2FF'); d.position.y = 11.8; g.add(d);
     solid(p.x, p.z, 3.8, 3.8);
   } else if (shop) {
     add(new THREE.BoxGeometry(7, 5, 7), M(shop.color || '#2EF2FF'), 0, 2.5, 0, g);
@@ -415,6 +448,7 @@ C.houses.forEach((h, i) => {
   const p = PLOTS[h.n - 1]; if (!p) return;
   const a = astronaut(SUITS[i % SUITS.length], h.vip);
   const name = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 40, scale: 0.75 }); name.position.y = 4; a.g.add(name);
+  const face = dpSprite(h, 1.4, h.vip ? '#FFD23F' : '#2EF2FF'); face.position.y = 5.5; a.g.add(face);
   const xi = ROADS.indexOf(nearest(p.x)), zi = ROADS.indexOf(nearest(p.z));
   const side = (rnd(i + 3) > 0.5 ? 1 : -1) * 4.5;
   a.g.position.set(ROADS[xi] + side, 0.3, ROADS[zi] + side); scene.add(a.g);
@@ -501,15 +535,20 @@ const card = document.getElementById('card'), toastEl = document.getElementById(
 function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2600); }
 let fly = null, autoSpin = false;
 function flyTo(pos, target, ms = 1200) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms }; }
-function showHouse(h) {
+function showHouse(h, speak = true) {
   const p = PLOTS[h.n - 1]; if (!p) return;
   if (ply.mode === 'map') { const t = V3(p.x, 3, p.z), out = V3(Math.sign(p.x) || 1, 0, Math.sign(p.z) || 1).normalize(); flyTo(t.clone().add(out.multiplyScalar(30)).add(V3(0, 22, 0)), t); }
   hl.position.set(p.x, 0.5, p.z); hl.visible = true;
-  card.innerHTML = `<div class="num">HOUSE #${h.n}${h.vip ? ' · 👑 VIP' : ''}</div><div class="who">@${esc(clean(h.user))}</div>
+  const url = dpUrl(h), vc = h.vip ? ' vip' : '';
+  const pic = url ? `<img class="dp${vc}" src="${url}" alt="" onerror="this.outerHTML='<div class=&quot;dp ava${vc}&quot;>${initial(h)}</div>'">` : `<div class="dp ava${vc}">${initial(h)}</div>`;
+  card.innerHTML = `<div class="whorow">${pic}<div><div class="num">HOUSE #${h.n}${h.vip ? ' · 👑 VIP' : ''}</div><div class="who">@${esc(clean(h.user))}</div></div></div>
     <div class="addr">Mallu Mars Colony 🔴 · DAY ${C.day}</div>
-    <div class="row"><button class="share" id="shareBtn">📤 Share</button><button class="close" id="closeBtn">✕</button></div>`;
+    <div class="row"><button class="share" id="sayBtn" style="flex:0 0 52px">🔊</button><button class="share" id="shareBtn">📤 Share</button><button class="close" id="closeBtn">✕</button></div>
+    <div class="optout">DP മാറ്റണോ? DM @${esc(C.instagram)}</div>`;
   card.classList.add('show'); history.replaceState(null, '', '?h=' + h.n);
   document.getElementById('closeBtn').onclick = closeCard;
+  document.getElementById('sayBtn').onclick = () => sayName(h);
+  if (speak) sayName(h);
   document.getElementById('shareBtn').onclick = async () => {
     const url = location.origin + location.pathname + '?h=' + h.n, text = `എന്റെ വീട് Mars-ൽ ഉണ്ട്! 🚀 House #${h.n} · @${clean(h.user)}`;
     try { if (navigator.share) await navigator.share({ title: 'Mallu Mars Colony', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); toast('Link copy ചെയ്തു ✅'); } } catch (e) {}
@@ -686,7 +725,17 @@ renderer.setAnimationLoop(() => {
 document.getElementById('loading').remove();
 const qs = new URLSearchParams(location.search), qh = parseInt(qs.get('h'), 10);
 ply.mode = ''; setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
-if (byNum[qh]) setTimeout(() => showHouse(byNum[qh]), 500);
+if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
+// ---------- film mode (local recording of reels only; ignored on the public site) ----------
+if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  const src = new URL(qs.get('film'), location.href);
+  if (src.origin === location.origin) {
+    renderer.setAnimationLoop(null);
+    document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
+    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean };
+    import(src.href);
+  }
+}
 </script>
 </body>
 </html>
