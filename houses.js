@@ -17,7 +17,7 @@ window.COLONY = {
     { n: 9, user: '___a.bdulla___', vip: true, dp: true },
     { n: 10, user: 'nabeel__x___10', vip: true, dp: true },
     { n: 11, user: 'aflah_2200', vip: false, dp: true },
-    { n: 12, user: 'vvnyy.k2', vip: false },
+    { n: 12, user: 'avi_shkaaa', vip: false },
     { n: 13, user: 'fay._.is', vip: false, dp: true },
     { n: 14, user: 'babitha__pushparaj_', vip: false },
     { n: 15, user: '_aswin_asoken', vip: false, dp: true },
@@ -217,6 +217,7 @@ window.COLONY = {
     { n: 209, user: 'muhammad_mussamil', vip: false },
     { n: 210, user: 'the_demoo_x_', vip: false },
     { n: 211, user: '_ebyz_', vip: false },
+    { n: 212, user: 'vvnyy.k2', vip: false },
   ],
   // sponsored shops: { slot: plot number, name: 'Shop name', link: 'https://instagram.com/...', color: '#hex' }
   shops: [],
