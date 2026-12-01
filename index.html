@@ -69,6 +69,7 @@
   <h1>MALLU MARS COLONY <small id="day"></small></h1>
   <div class="stats" id="stats"></div>
   <div class="stats">🏠 വീട് വേണോ? <a id="igLink" target="_blank" rel="noopener">@malluclips_hub</a> Follow ചെയ്ത് reel-ൽ <b>"MARS"</b> comment ചെയ്യൂ</div>
+  <div class="stats" id="visits"></div>
   <form class="search" id="searchForm">
     <input id="q" placeholder="@username തിരയൂ…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="go">🔍</button>
@@ -781,6 +782,12 @@ document.getElementById('loading').remove();
 const qs = new URLSearchParams(location.search), qh = parseInt(qs.get('h'), 10);
 ply.mode = ''; setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
 if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
+// ---------- visit counter (free hits.sh badge; counts page opens on the public site only) ----------
+if (location.hostname === 'malluclips.github.io' && !qs.has('film')) {
+  const img = new Image(); img.alt = ''; img.height = 20; img.style.cssText = 'vertical-align:middle;margin-top:4px;border-radius:4px';
+  img.src = 'https://hits.sh/malluclips.github.io/mars.svg?label=%F0%9F%91%80%20visits&color=ffd23f&labelColor=2b0a05';
+  document.getElementById('visits').appendChild(img);
+}
 // ---------- film mode (local recording of reels only; ignored on the public site) ----------
 if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   const src = new URL(qs.get('film'), location.href);
