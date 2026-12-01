@@ -476,7 +476,7 @@ function makePlane() { const g = new THREE.Group();
   for (const x of [-1.6, 1.6]) wheel(g, x, 0.45, 0.6, 0.45, 0.3); wheel(g, 0, 0.35, 4, 0.35, 0.25);
   return { g, prop }; }
 const walker = astronaut('#2EF2FF');
-const youTag = label('YOU 👤', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 0.8 }); youTag.position.y = 4; walker.g.add(youTag);
+const youTag = label('YOU', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 0.4 }); youTag.position.y = 3.7; walker.g.add(youTag);
 const VEH = { walk: walker, car: makeCar(), bike: makeBike(), rover: makeRover(), heli: makeHeli(), plane: makePlane() };
 for (const k in VEH) { VEH[k].g.visible = false; VEH[k].g.rotation.order = 'YXZ'; scene.add(VEH[k].g); }
 const SPEC = {
@@ -635,9 +635,25 @@ function stepPlayer(dt, t) {
   const kmh = Math.round(Math.abs(ply.v) * 3.6);
   hud.innerHTML = m === 'walk' ? `${kmh} <small>km/h</small>` : (m === 'plane' || m === 'heli') ? `${kmh} km/h<small>ഉയരം ${Math.round(ply.y)} m</small>` : `${kmh} <small>km/h</small>`;
 }
+// drag the screen = look around, pinch / mouse wheel = zoom (in walk + vehicle modes)
+const look = { yaw: 0, pitch: 0, zoom: 1, drag: false }, touches = new Map();
+renderer.domElement.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, [e.clientX, e.clientY]); look.drag = true; });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (ply.mode === 'map' || !touches.has(e.pointerId)) return;
+  const [px, py] = touches.get(e.pointerId);
+  if (touches.size === 1) { look.yaw -= (e.clientX - px) * 0.006; look.pitch = Math.max(-0.25, Math.min(1.2, look.pitch + (e.clientY - py) * 0.004)); }
+  else if (touches.size === 2) { const [o] = [...touches].filter(([id]) => id !== e.pointerId).map(([, v]) => v);
+    const d0 = Math.hypot(px - o[0], py - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+    if (d1 > 0) look.zoom = Math.max(0.5, Math.min(2.8, look.zoom * d0 / d1)); }
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+});
+const endTouch = (e) => { touches.delete(e.pointerId); if (!touches.size) look.drag = false; };
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) renderer.domElement.addEventListener(ev, endTouch);
+renderer.domElement.addEventListener('wheel', (e) => { if (ply.mode === 'map') return; look.zoom = Math.max(0.5, Math.min(2.8, look.zoom * (1 + e.deltaY * 0.001))); }, { passive: true });
 function camFollow(k) {
-  const S = SPEC[ply.mode]; if (!S) return; const f = fwd();
-  const want = V3(ply.x - f.x * S.cam[0], ply.y + S.cam[1], ply.z - f.z * S.cam[0]);
+  const S = SPEC[ply.mode]; if (!S) return;
+  const a = ply.h + look.yaw, f = V3(Math.sin(a), 0, Math.cos(a)), dist = S.cam[0] * look.zoom;
+  const want = V3(ply.x - f.x * dist, ply.y + S.cam[1] * look.zoom + look.pitch * dist, ply.z - f.z * dist);
   camera.position.lerp(want, k);
   camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + 1.5);   // never inside the ground
   camera.lookAt(ply.x + f.x * 4, ply.y + 1.6, ply.z + f.z * 4);
@@ -655,7 +671,10 @@ renderer.setAnimationLoop(() => {
       camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
     if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(V3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
     controls.update();
-  } else camFollow(1 - Math.exp(-5 * dt));
+  } else {
+    if (!look.drag && Math.abs(ply.v) > 2) look.yaw *= Math.max(0, 1 - 1.2 * dt);   // camera swings back behind you while moving
+    camFollow(1 - Math.exp(-5 * dt));
+  }
   hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
   for (const v of vipFX) {
     if (v.spin) { v.spin.rotation.y = t * v.k; continue; }
