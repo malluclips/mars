@@ -77,7 +77,7 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button>
+    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
@@ -94,6 +94,7 @@
 <div class="card" id="card"></div>
 <div class="toast" id="toast"></div>
 <script src="houses.js"></script>
+<script src="birthdays.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -348,6 +349,60 @@ const KX = 0, KZ = -(EDGE + 75);                          // 🏙️ BURJ KHALIF
   add(new THREE.CylinderGeometry(26, 28, 1, 32), M('#c9b89a'), 0, 0.5, 0, T);
   solid(KX, KZ, 14, 14);
   ideaSign('🏙️ MARS KHALIFA', { user: 'nabeel__x___10', dp: true }, KX, 30, KZ + 22, 2.4); }
+// ---------- 🎂 BIRTHDAY BILLBOARD (data: birthdays.js; fireworks on the day) ----------
+const BDX = 0, BDZ = -(EDGE + 32);
+const todayKey = (() => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+const BDAYS = (window.BIRTHDAYS || []).filter((b) => b && b.date === todayKey);
+const fireworks = [];
+{
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const q = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (img) => {
+    const gr = q.createLinearGradient(0, 0, 1280, 720); gr.addColorStop(0, '#ff3d7f'); gr.addColorStop(0.5, '#7a2cff'); gr.addColorStop(1, '#ffb000'); q.fillStyle = gr; q.fillRect(0, 0, 1280, 720);
+    q.fillStyle = 'rgba(255,255,255,0.15)'; for (let i = 0; i < 60; i++) { q.beginPath(); q.arc((i * 211) % 1280, (i * 97) % 720, 4 + (i % 5), 0, Math.PI * 2); q.fill(); }
+    q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#fff';
+    if (BDAYS.length) {
+      const b = BDAYS[0];
+      q.font = "800 92px 'Noto Sans Malayalam', sans-serif"; q.fillText('🎂 HAPPY BIRTHDAY 🎉', 640, 110);
+      q.save(); q.beginPath(); q.arc(640, 360, 170, 0, Math.PI * 2); q.fillStyle = '#2B0A05'; q.fill(); q.clip();
+      if (img) q.drawImage(img, 470, 190, 340, 340); else { q.fillStyle = '#fff'; q.font = '200px Anton, sans-serif'; q.fillText((b.name || b.user || '?').charAt(0).toUpperCase(), 640, 375); }
+      q.restore(); q.lineWidth = 14; q.strokeStyle = '#FFD23F'; q.beginPath(); q.arc(640, 360, 172, 0, Math.PI * 2); q.stroke();
+      q.fillStyle = '#fff'; q.font = "800 78px 'Noto Sans Malayalam', sans-serif"; q.fillText(b.name || ('@' + b.user), 640, 605, 1200);
+      q.font = "700 46px 'Noto Sans Malayalam', sans-serif"; q.fillText(b.msg || (b.user ? '@' + b.user + ' · Mars-ൽ നിന്ന് ആശംസകൾ! 🚀' : 'Mars-ൽ നിന്ന് ആശംസകൾ! 🚀'), 640, 680, 1200);
+    } else {
+      q.font = "800 96px 'Noto Sans Malayalam', sans-serif"; q.fillText('🎂 BIRTHDAY WALL', 640, 200);
+      q.font = "700 60px 'Noto Sans Malayalam', sans-serif"; q.fillText('നിങ്ങളുടെ friend-ന്റെ birthday?', 640, 360);
+      q.fillText('Mars-ൽ wish ചെയ്യാം 🎉', 640, 450); q.font = "800 54px 'Noto Sans Malayalam', sans-serif"; q.fillText('DM @' + C.instagram, 640, 580);
+    }
+    tex.needsUpdate = true;
+  };
+  draw(null);
+  if (BDAYS.length && BDAYS[0].photo) { const im = new Image(); im.onload = () => draw(im); im.src = BDAYS[0].photo; }
+  const g = new THREE.Group(); g.position.set(BDX, 0, BDZ); scene.add(g);
+  for (const x of [-10, 10]) add(new THREE.BoxGeometry(1, 16, 1), M('#333'), x, 8, 0, g);
+  add(new THREE.BoxGeometry(25, 14.6, 0.6), M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.4 }), 0, 19, -0.2, g);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(24, 13.5), new THREE.MeshBasicMaterial({ map: tex })); screen.position.set(0, 19, 0.15); g.add(screen);
+  solid(BDX, BDZ, 11, 1.5);
+  if (BDAYS.length) {   // fireworks: a few bursts that keep relaunching above the billboard
+    const COLS = ['#ff3d7f', '#FFD23F', '#2EF2FF', '#7CFC9A', '#ffffff', '#ff8a00'];
+    for (let k = 0; k < 5; k++) {
+      const n = 90, pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color: COLS[k % COLS.length], size: 1.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      const pts = new THREE.Points(geo, mat); scene.add(pts);
+      const vel = []; for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u); vel.push([s * Math.cos(a), u, s * Math.sin(a)]); }
+      fireworks.push({ pts, pos, vel, n, t0: -k * 0.7, cx: 0, cy: 0, cz: 0 });
+    }
+  }
+}
+function stepFireworks(t) {
+  for (const F of fireworks) {
+    let age = t - F.t0;
+    if (age > 2.4 || age < 0) { F.t0 = t; age = 0; F.cx = BDX + (Math.random() - 0.5) * 50; F.cy = 38 + Math.random() * 25; F.cz = BDZ + (Math.random() - 0.5) * 20; }
+    const r = age * 14, drop = age * age * 2.5;
+    for (let i = 0; i < F.n; i++) { const v = F.vel[i]; F.pos[i * 3] = F.cx + v[0] * r; F.pos[i * 3 + 1] = F.cy + v[1] * r - drop; F.pos[i * 3 + 2] = F.cz + v[2] * r; }
+    F.pts.geometry.attributes.position.needsUpdate = true; F.pts.material.opacity = Math.max(0, 1 - age / 2.4);
+  }
+}
 
 // ================= houses, shops and plots =================
 const byNum = {}, byUser = {};
@@ -710,7 +765,7 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const GO = { bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)], ground: () => view(FX, 0, 40, 24, 0) };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
 
@@ -833,7 +888,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const clock = new THREE.Clock(); let lastT = 0, frameNo = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
-  stepPeople(dt, t); stepPlayer(dt, t);
+  stepPeople(dt, t); stepPlayer(dt, t); if (fireworks.length) stepFireworks(t);
   if ((frameNo = (frameNo + 1) % 15) === 0) updateTags();
   if (ply.mode === 'map') {
     if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
@@ -868,7 +923,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean };
+    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ };
     import(src.href);
   }
 }
