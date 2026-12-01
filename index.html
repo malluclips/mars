@@ -153,8 +153,9 @@ function add(geo, mat, x, y, z, g = scene, shadow = true) { const m = new THREE.
 // Mars ground: flat where we live, hills far away
 const ground = new THREE.PlaneGeometry(2000, 2000, 110, 110); ground.rotateX(-Math.PI / 2);
 const gp = ground.attributes.position;
-for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i), d = Math.max(Math.abs(x), Math.abs(z)) - (EDGE + 130);
-  gp.setY(i, d > 0 ? (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + d * 0.18 : 0); }
+const FLAT = EDGE + 130;
+function groundH(x, z) { const d = Math.max(Math.abs(x), Math.abs(z)) - FLAT; return d > 0 ? Math.max(0, (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + d * 0.18) : 0; }
+for (let i = 0; i < gp.count; i++) gp.setY(i, groundH(gp.getX(i), gp.getZ(i)));
 ground.computeVertexNormals();
 const groundMesh = new THREE.Mesh(ground, M('#B9441A', { roughness: 1 })); groundMesh.receiveShadow = true; scene.add(groundMesh);
 for (let i = 0; i < 60; i++) { const r = 2 + rnd(i) * 7, a = rnd(i + 2) * Math.PI * 2, d = EDGE + 150 + rnd(i + 3) * 300;
@@ -272,7 +273,43 @@ const shopBySlot = Object.fromEntries(C.shops.map((s) => [s.slot, s]));
 const matHouse = M('#F4A582'), matVip = M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.4 });
 const matRoof = M('#7A2E1A'), matRoofVip = M('#B8860B'), doorMat = M('#2B0A05'), winMat = M('#2EF2FF', { emissive: '#0a6a70', emissiveIntensity: 0.6 });
 const boxG = new THREE.BoxGeometry(7, 4, 7), roofG = new THREE.ConeGeometry(5.8, 3, 4), doorG = new THREE.BoxGeometry(1.4, 2.4, 0.1), winG = new THREE.BoxGeometry(1.4, 1.1, 0.1);
-const pickables = [], floaters = [];
+const pickables = [], floaters = [], vipFX = [];
+// ---------- VIP villa: 2-floor white & gold house, gold fence, red carpet, pool, glowing trees, light beam, spinning crown ----------
+const GOLD = M('#FFD23F', { metalness: 0.75, roughness: 0.25, emissive: '#5a3c00', emissiveIntensity: 0.35 });
+const WHITE = M('#FBF7EE', { roughness: 0.5, emissive: '#fff4e0', emissiveIntensity: 0.28 }), GLASS = M('#7FE9FF', { emissive: '#2EF2FF', emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.1 });
+const CARPET = M('#C1121F', { roughness: 0.9 }), WATER = M('#2EF2FF', { emissive: '#0aa6b5', emissiveIntensity: 0.5, transparent: true, opacity: 0.85 });
+const TILE = M('#3a2a1a', { roughness: 0.6 }), CRYSTAL = M('#B39DFF', { emissive: '#7a5cff', emissiveIntensity: 0.9 });
+const beamMat = new THREE.MeshBasicMaterial({ color: '#FFD23F', transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+function vipVilla(g, h) {
+  add(new THREE.BoxGeometry(15, 0.2, 15), TILE, 0, 0.1, 0, g, false);                       // dark marble lot
+  add(new THREE.BoxGeometry(10, 4.2, 7), WHITE, 0, 2.1, -2.5, g);                           // ground floor
+  add(new THREE.BoxGeometry(10.4, 0.4, 7.4), GOLD, 0, 4.4, -2.5, g);                        // gold band
+  add(new THREE.BoxGeometry(7.5, 3.6, 5.5), WHITE, -1, 6.4, -3, g);                         // first floor
+  add(new THREE.BoxGeometry(8.2, 0.5, 6.2), GOLD, -1, 8.45, -3, g);                         // gold flat roof
+  add(new THREE.BoxGeometry(3, 0.25, 1.6), GOLD, 2.2, 4.7, 1.2, g, false);                  // balcony
+  for (const x of [1, 3.4]) add(new THREE.BoxGeometry(0.12, 0.9, 0.12), GOLD, x, 5.2, 1.95, g, false);
+  add(new THREE.BoxGeometry(3.2, 0.12, 0.12), GOLD, 2.2, 5.6, 1.95, g, false);
+  for (const x of [-3.6, -1.2, 1.2, 3.6]) add(new THREE.BoxGeometry(1.5, 2.2, 0.1), GLASS, x, 2.3, 1.02, g, false);   // big glass front
+  for (const x of [-3, 1]) add(new THREE.BoxGeometry(2, 1.6, 0.1), GLASS, x, 6.5, -0.2, g, false);
+  for (const x of [-4.6, 4.6]) add(new THREE.CylinderGeometry(0.35, 0.35, 4.2, 12), GOLD, x, 2.1, 1.4, g);         // gold pillars
+  add(new THREE.BoxGeometry(1.6, 3, 0.15), GOLD, 0, 1.5, 1.05, g, false);                    // gold door
+  add(new THREE.BoxGeometry(2, 0.06, 6.2), CARPET, 0, 0.23, 4.4, g, false);                  // red carpet to the road
+  const pool = add(new THREE.BoxGeometry(4.4, 0.1, 3), WATER, -4.6, 0.25, 4.6, g, false);   // pool
+  add(new THREE.BoxGeometry(4.8, 0.3, 0.2), WHITE, -4.6, 0.3, 3.0, g, false); add(new THREE.BoxGeometry(4.8, 0.3, 0.2), WHITE, -4.6, 0.3, 6.2, g, false);
+  for (const [x, z] of [[5.2, 5.6], [5.2, 3.2], [-6.4, -6.2]]) {                             // glowing crystal trees
+    add(new THREE.CylinderGeometry(0.15, 0.2, 1.6, 6), M('#5a3a20'), x, 0.9, z, g, false);
+    const c = add(new THREE.OctahedronGeometry(0.9, 0), CRYSTAL, x, 2.3, z, g, false); vipFX.push({ spin: c, k: 1.5 }); }
+  const fenceG = new THREE.BoxGeometry(0.25, 1.1, 0.25), railX = new THREE.BoxGeometry(15, 0.15, 0.15), railZ = new THREE.BoxGeometry(0.15, 0.15, 15);
+  for (let i = -7; i <= 7; i += 1.75) { add(fenceG, GOLD, i, 0.65, -7.4, g, false); add(fenceG, GOLD, -7.4, 0.65, i, g, false); add(fenceG, GOLD, 7.4, 0.65, i, g, false); if (Math.abs(i) > 1.5) add(fenceG, GOLD, i, 0.65, 7.4, g, false); }
+  add(railX, GOLD, 0, 1.15, -7.4, g, false); add(railZ, GOLD, -7.4, 1.15, 0, g, false); add(railZ, GOLD, 7.4, 1.15, 0, g, false);
+  for (const x of [-4.6, 4.6]) add(new THREE.BoxGeometry(5.6, 0.15, 0.15), GOLD, x, 1.15, 7.4, g, false);
+  for (const x of [-1.4, 1.4]) { add(new THREE.BoxGeometry(0.5, 2.4, 0.5), GOLD, x, 1.2, 7.4, g, false); add(new THREE.SphereGeometry(0.35, 10, 8), lampGlow, x, 2.6, 7.4, g, false); }
+  const beam = add(new THREE.CylinderGeometry(1.2, 2.6, 60, 20, 1, true), beamMat, 0, 38, -2.5, g, false);   // light beam into the sky
+  const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 15.5, -2.5); g.add(crown);
+  const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 13, -2.5); g.add(vip);
+  const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 11, -2.5); g.add(l);
+  vipFX.push({ crown, beam, pool, ph: rnd(h.n) * 6 });
+}
 const padPlots = [];
 for (const p of PLOTS) if (!byNum[p.n] && !shopBySlot[p.n]) padPlots.push(p);
 const pads = new THREE.InstancedMesh(new THREE.BoxGeometry(13, 0.12, 13), M('#8E3A1C', { roughness: 1 }), Math.max(1, padPlots.length));
@@ -285,12 +322,12 @@ for (const p of PLOTS) {
   const isFree = !h && !shop && p.n > maxN && p.n <= maxN + FREE;
   if (!h && !shop && !isFree) continue;
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
-  if (h) {
-    add(boxG, h.vip ? matVip : matHouse, 0, 2, 0, g);
-    const roof = add(roofG, h.vip ? matRoofVip : matRoof, 0, 5.5, 0, g); roof.rotation.y = Math.PI / 4;
+  if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 5.4, 5.4); }
+  else if (h) {
+    add(boxG, matHouse, 0, 2, 0, g);
+    const roof = add(roofG, matRoof, 0, 5.5, 0, g); roof.rotation.y = Math.PI / 4;
     add(doorG, doorMat, 0, 1.2, 3.52, g, false); add(winG, winMat, -2.2, 2.4, 3.52, g, false); add(winG, winMat, 2.2, 2.4, 3.52, g, false);
-    const l = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9; g.add(l);
-    if (h.vip) { const c = label('👑', { bg: 'rgba(0,0,0,0)', size: 60, scale: 1.4 }); c.position.y = 11.2; g.add(c); }
+    const l = label('@' + clean(h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9; g.add(l);
     solid(p.x, p.z, 3.8, 3.8);
   } else if (shop) {
     add(new THREE.BoxGeometry(7, 5, 7), M(shop.color || '#2EF2FF'), 0, 2.5, 0, g);
@@ -530,9 +567,12 @@ function stepPlayer(dt, t) {
       if (ply.y <= 0.31) ply.v *= 0.9; V.rotor.rotation.y += dt * (ply.y > 0.31 || I.up ? 28 : 6); V.g.rotation.x = ply.v / S.max * 0.25; V.g.rotation.z = -I.x * 0.2; }
   }
   const f = fwd(), nx = ply.x + f.x * ply.v * dt, nz = ply.z + f.z * ply.v * dt;
-  const air = (m === 'plane' || m === 'heli') && ply.y > 9;
+  const flying = m === 'plane' || m === 'heli', air = flying && ply.y > 9;
+  const lim = flying ? LIM : FLAT - 6;   // cars, bikes and walkers stay on the flat land, before the hills
   if (!air && blocked(nx, nz, S.r)) { ply.v *= -0.3; if (Math.abs(ply.v) > 4) toast('💥'); }
-  else { ply.x = Math.max(-LIM, Math.min(LIM, nx)); ply.z = Math.max(-LIM, Math.min(LIM, nz)); }
+  else if (!flying && (Math.abs(nx) > lim || Math.abs(nz) > lim)) { ply.v *= -0.2; toast('🚧 Mars hills! ഇവിടെ നിന്ന് തിരിച്ചു പോകൂ'); }
+  else { ply.x = Math.max(-lim, Math.min(lim, nx)); ply.z = Math.max(-lim, Math.min(lim, nz)); }
+  if (flying) ply.y = Math.max(ply.y, groundH(ply.x, ply.z) + 0.3);
   V.g.position.set(ply.x, ply.y, ply.z); V.g.rotation.y = ply.h;
   if (V.wheels) for (const w of V.wheels) w.rotation.x += ply.v * dt / 0.5;
   if (m === 'bike') V.lean.rotation.z = -move.x * 0.35 * Math.min(1, Math.abs(ply.v) / 12);
@@ -545,6 +585,7 @@ function camFollow(k) {
   const S = SPEC[ply.mode]; if (!S) return; const f = fwd();
   const want = V3(ply.x - f.x * S.cam[0], ply.y + S.cam[1], ply.z - f.z * S.cam[0]);
   camera.position.lerp(want, k);
+  camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + 1.5);   // never inside the ground
   camera.lookAt(ply.x + f.x * 4, ply.y + 1.6, ply.z + f.z * 4);
 }
 
@@ -562,6 +603,10 @@ renderer.setAnimationLoop(() => {
     controls.update();
   } else camFollow(1 - Math.exp(-5 * dt));
   hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
+  for (const v of vipFX) {
+    if (v.spin) { v.spin.rotation.y = t * v.k; continue; }
+    v.crown.position.y = 15.5 + Math.sin(t * 2 + v.ph) * 0.5; v.beam.material.opacity = 0.14 + 0.06 * Math.sin(t * 3 + v.ph); v.beam.rotation.y = t * 0.3;
+  }
   for (const s of floaters) { s.f.position.y = 1.5 + Math.sin(t * 2 + s.n) * 0.5; s.f.rotation.y = t * 0.6; }
   renderer.render(scene, camera);
 });
