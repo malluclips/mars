@@ -175,7 +175,14 @@ for (let i = 0; i < 60; i++) { const r = 2 + rnd(i) * 7, a = rnd(i + 2) * Math.P
 // asphalt + blocks (raised soil) = roads in between, centre lines, street lamps
 const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(EDGE * 2, EDGE * 2), M('#2f2624', { roughness: 1 })); asphalt.rotateX(-Math.PI / 2); asphalt.position.y = 0.02; asphalt.receiveShadow = true; scene.add(asphalt);
 const blockGeo = new THREE.BoxGeometry(BLK, 0.3, BLK), blockMat = M('#A4532C', { roughness: 1 }), plazaMat = M('#C9A27A', { roughness: 0.9 });
-for (let i = -H; i <= H; i++) for (let j = -H; j <= H; j++) { const m = new THREE.Mesh(blockGeo, RES[`${i},${j}`] ? plazaMat : blockMat); m.position.set(i * B, 0.15, j * B); m.receiveShadow = true; scene.add(m); }
+{ // all blocks in 2 instanced draws (smooth even for a huge town)
+  const plain = [], plaza = [], o = new THREE.Object3D();
+  for (let i = -H; i <= H; i++) for (let j = -H; j <= H; j++) (RES[`${i},${j}`] ? plaza : plain).push([i, j]);
+  for (const [list, mat] of [[plain, blockMat], [plaza, plazaMat]]) {
+    const im = new THREE.InstancedMesh(blockGeo, mat, list.length);
+    list.forEach(([i, j], k) => { o.position.set(i * B, 0.15, j * B); o.updateMatrix(); im.setMatrixAt(k, o.matrix); });
+    im.receiveShadow = true; scene.add(im);
+  } }
 { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#FFD23F'; g.fillRect(0, 0, 34, 8);
   const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(EDGE * 2 / 8, 1);
   const lineMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
@@ -184,9 +191,12 @@ for (let i = -H; i <= H; i++) for (let j = -H; j <= H; j++) { const m = new THRE
     const b = new THREE.Mesh(new THREE.PlaneGeometry(EDGE * 2, 0.35), lineMat); b.rotation.x = -Math.PI / 2; b.rotation.z = Math.PI / 2; b.position.set(r, 0.05, 0); scene.add(b);
   } }
 const lampGlow = M('#FFE9A8', { emissive: '#FFD23F', emissiveIntensity: 1.2 }), poleGeo = new THREE.CylinderGeometry(0.15, 0.2, 6, 6), bulbGeo = new THREE.SphereGeometry(0.5, 10, 8), poleMat = M('#222');
-for (let a = 0; a < ROADS.length - 1; a++) for (let b = 0; b < ROADS.length - 1; b++) {
-  const x = (ROADS[a] + ROADS[a + 1]) / 2 - BLK / 2 - 0.2, z = (ROADS[b] + ROADS[b + 1]) / 2 - BLK / 2 - 0.2;
-  add(poleGeo, poleMat, x, 3, z, scene, false); add(bulbGeo, lampGlow, x, 6.2, z, scene, false); }
+{ // street lamps: 2 instanced draws
+  const spots = [];
+  for (let a = 0; a < ROADS.length - 1; a++) for (let b = 0; b < ROADS.length - 1; b++) spots.push([(ROADS[a] + ROADS[a + 1]) / 2 - BLK / 2 - 0.2, (ROADS[b] + ROADS[b + 1]) / 2 - BLK / 2 - 0.2]);
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length), o = new THREE.Object3D();
+  spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
+  scene.add(poles, bulbs); }
 // glowing colony border + entrance arch (south)
 const border = new THREE.Mesh(new THREE.RingGeometry(EDGE + 0.6, EDGE + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#2EF2FF' }));
 border.rotation.x = -Math.PI / 2; border.position.y = 0.06; border.scale.setScalar(Math.SQRT2); scene.add(border);
@@ -457,18 +467,15 @@ const emptyPlots = PLOTS.filter((p) => !byNum[p.n] && !shopBySlot[p.n]);
 padMesh(emptyPlots.filter((p) => !p.vip), 13, M('#8E3A1C', { roughness: 1 }));
 padMesh(emptyPlots.filter((p) => p.vip), 28, M('#5a4318', { roughness: 0.6, emissive: '#3a2a00', emissiveIntensity: 0.3 }));   // empty VIP estates: golden ground
 const matSlot = new THREE.MeshBasicMaterial({ color: '#2EF2FF', transparent: true, opacity: 0.25 }), matSlotRing = new THREE.MeshBasicMaterial({ color: '#2EF2FF' });
+const cotList = [];
 for (const p of PLOTS) {
   const h = byNum[p.n], shop = shopBySlot[p.n];
   const isFree = !h && !shop && p.n > maxN && p.n <= maxN + FREE;
   if (!h && !shop && !isFree) continue;
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
   if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 7.2, 7.2); }
-  else if (h) {
-    cottage(g, h);
-    const l = label('@' + clean(h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9.8; g.add(l);
-    const d = dpSprite(h, 3, '#2EF2FF'); d.position.y = 12.5; g.add(d);
-    solid(p.x, p.z, 4.6, 4.6);
-  } else if (shop) {
+  else if (h) { cotList.push({ p, h }); solid(p.x, p.z, 4.6, 4.6); continue; }   // normal homes are drawn together below
+  else if (shop) {
     add(new THREE.BoxGeometry(7, 5, 7), M(shop.color || '#2EF2FF'), 0, 2.5, 0, g);
     const l = label('🏪 ' + shop.name, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.2 }); l.position.y = 8; g.add(l); solid(p.x, p.z, 3.8, 3.8);
   } else {
@@ -481,6 +488,34 @@ for (const p of PLOTS) {
   }
   g.traverse((m) => { if (m.isMesh) pickables.push(m); });
   scene.add(g); p.group = g;
+}
+// ---------- every normal home in a few instanced draws; names + DPs only appear near the camera (smooth on phones) ----------
+const tags = [];
+{
+  const byVar = {}, o = new THREE.Object3D();
+  cotList.forEach((c) => { const k = COT_WALLS[c.h.n % COT_WALLS.length]; (byVar[k] = byVar[k] || []).push(c); });
+  for (const k in byVar) {
+    const list = byVar[k]; if (!COTTAGES[k]) COTTAGES[k] = buildCottage(k);
+    for (const part of COTTAGES[k]) {
+      const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+      list.forEach((c, i) => { o.position.set(c.p.x, 0.3, c.p.z); o.rotation.set(0, c.p.face, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+      im.castShadow = part.shadow; im.receiveShadow = part.shadow; im.userData.cotHouses = list.map((c) => c.h);
+      scene.add(im); pickables.push(im);
+    }
+  }
+  cotList.forEach((c) => tags.push({ x: c.p.x, z: c.p.z, h: c.h, made: null }));
+}
+function updateTags() {
+  const cx = camera.position.x, cz = camera.position.z, R = MOBILE ? 75 : 100, high = camera.position.y > 150;
+  for (const T of tags) {
+    const near = !high && Math.hypot(T.x - cx, T.z - cz) < R;
+    if (near && !T.made) {
+      const g = new THREE.Group(); g.position.set(T.x, 0.3, T.z);
+      const l = label('@' + clean(T.h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9.8; g.add(l);
+      const d = dpSprite(T.h, 3, '#2EF2FF'); d.position.y = 12.5; g.add(d); scene.add(g); T.made = g;
+    }
+    if (T.made) T.made.visible = near;
+  }
 }
 const hl = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.3, 8, 40), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); hl.rotation.x = Math.PI / 2; hl.visible = false; scene.add(hl);
 
@@ -498,6 +533,7 @@ function astronaut(color, vip) {
 const nearest = (v) => ROADS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 const people = [];
 C.houses.forEach((h, i) => {
+  if (i >= 40 && !h.vip) return;   // up to 40 walking astronauts (VIPs + earliest residents) keep phones smooth
   const p = PLOTS[h.n - 1]; if (!p) return;
   const a = astronaut(SUITS[i % SUITS.length], h.vip);
   const name = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 40, scale: 0.75 }); name.position.y = 4; a.g.add(name);
@@ -625,6 +661,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return;
   if (hit.object.userData.person) { showHouse(hit.object.userData.person); return; }
+  if (hit.object.userData.cotHouses) { const h = hit.object.userData.cotHouses[hit.instanceId]; if (h) showHouse(h); return; }
   if (hit.object.userData.padPlots) { const p = hit.object.userData.padPlots[hit.instanceId]; if (p) showEmpty(p); return; }
   let o = hit.object; while (o && !o.userData.plot) o = o.parent; if (!o) return;
   const p = o.userData.plot, h = byNum[p.n]; h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
@@ -757,10 +794,11 @@ function camFollow(k) {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ================= loop =================
-const clock = new THREE.Clock(); let lastT = 0;
+const clock = new THREE.Clock(); let lastT = 0, frameNo = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
   stepPeople(dt, t); stepPlayer(dt, t);
+  if ((frameNo = (frameNo + 1) % 15) === 0) updateTags();
   if (ply.mode === 'map') {
     if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
