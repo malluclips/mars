@@ -403,6 +403,49 @@ function vipVilla(g, h) {
   const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 25.6, -3); g.add(crown);
   vipFX.push({ crown, beam, base: 25.6, ph: rnd(h.n) * 6 });
 }
+// ---------- normal house: Kerala-style modern home (tiled hip roof, upstairs room, sit-out, compound wall, coconut tree) ----------
+const COT = { wood: M('#7a4a25', { roughness: 0.7 }), stone: M('#9c8b78', { roughness: 0.9 }), path: M('#d9c7a7', { roughness: 1 }), cwall: M('#efe6d6', { roughness: 0.8 }),
+  roof: M('#B4532A', { roughness: 0.8 }), pink: M('#ff6fae', { roughness: 0.8 }), yellow: M('#ffd23f', { roughness: 0.8 }) };
+const COT_WALLS = ['#F7F1E3', '#FFE0CC', '#DFF5EC', '#E8E4FF'];
+const COTTAGES = {};
+function buildCottage(wallColor) {
+  const T = new THREE.Group(), WALL = M(wallColor, { roughness: 0.6, emissive: wallColor, emissiveIntensity: 0.12 });
+  const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, T, false);
+  const hip = (sx, sy, sz, y, z, x = 0) => { const gq = new THREE.CylinderGeometry(0.7071 * 0.35, 0.7071, 1, 4, 1); gq.rotateY(Math.PI / 4); const r = add(gq, COT.roof, x, y, z, T, false); r.scale.set(sx, sy, sz); };
+  box(13, 0.15, 13, LAWN, 0, 0.08, 0);                                    // lawn
+  box(1.8, 0.06, 3.9, COT.path, 1.6, 0.18, 4.55);                         // path to the gate
+  for (const x of [-4.2, 4.4]) box(x < 0 ? 4.6 : 4.2, 0.9, 0.35, COT.cwall, x, 0.6, 6.3);   // compound wall + gate
+  box(0.35, 0.9, 12.6, COT.cwall, -6.3, 0.6, 0); box(0.35, 0.9, 12.6, COT.cwall, 6.3, 0.6, 0); box(12.6, 0.9, 0.35, COT.cwall, 0, 0.6, -6.3);
+  for (const x of [0.3, 2.9]) { box(0.6, 1.4, 0.6, COT.cwall, x, 0.85, 6.3); add(new THREE.SphereGeometry(0.22, 8, 6), lampGlow, x, 1.7, 6.3, T, false); }
+  box(8.4, 0.3, 6, COT.stone, 0, 0.3, -1.2);                              // plinth
+  box(8, 3.4, 5.6, WALL, 0, 2.15, -1.2);                                  // ground floor
+  box(8.1, 0.15, 5.7, COT.wood, 0, 3.8, -1.2);                            // wood band
+  box(4, 2.6, 3.6, WALL, -1.4, 5.1, -1.8);                                // upstairs room
+  hip(9.8, 1.6, 7.4, 4.6, -1.2);                                          // Kerala tiled hip roof (big overhang)
+  hip(5.2, 1.5, 4.8, 7.15, -1.8, -1.4);                                   // upstairs roof
+  add(new THREE.SphereGeometry(0.18, 8, 6), GOLD, -1.4, 8.0, -1.8, T, false);
+  box(3.6, 0.3, 1.8, COT.stone, 1.6, 0.3, 2.5);                           // sit-out (porch)
+  for (const x of [0.1, 3.1]) { const c = add(new THREE.CylinderGeometry(0.14, 0.14, 2.7, 8), COT.wood, x, 1.75, 3.2, T, false); }
+  { const pr = box(4.2, 0.15, 2.4, COT.roof, 1.6, 3.25, 2.5); pr.rotation.x = 0.22; }
+  box(1.1, 2.1, 0.1, COT.wood, 1.6, 1.4, 1.62);                           // door
+  for (const x of [-2.6, -0.8]) { box(1.3, 1.1, 0.1, WARM, x, 2.2, 1.62); box(1.5, 0.12, 0.25, COT.wood, x, 1.6, 1.7); }
+  box(0.1, 1.1, 1.3, WARM, 4.02, 2.2, -1.2); box(0.1, 1.1, 1.3, WARM, -4.02, 2.2, -1.2);
+  box(1.4, 1.0, 0.1, WARM, -1.4, 5.2, 0.02);
+  { const tr = add(new THREE.CylinderGeometry(0.16, 0.24, 5.6, 6), TRUNK, -4.9, 2.9, 4.5, T, false); tr.rotation.z = 0.12;     // coconut tree
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const lf = box(2.8, 0.06, 0.5, LEAF, -5.25 + Math.cos(a) * 1.15, 5.65, 4.5 + Math.sin(a) * 1.15); lf.rotation.y = -a; lf.rotation.z = -0.45; }
+    for (const [x, z] of [[-5.0, 4.3], [-5.3, 4.65]]) add(new THREE.SphereGeometry(0.2, 8, 6), TRUNK, x, 5.4, z, T, false); }
+  [[-3.6, 2.3, COT.pink], [-2.7, 2.4, COT.yellow], [-1.1, 2.3, COT.pink], [4.6, 2.6, COT.yellow], [4.9, 4.2, COT.pink]].forEach(([x, z, m]) => add(new THREE.SphereGeometry(0.45, 10, 8), m, x, 0.55, z, T, false));
+  T.updateMatrixWorld(true);
+  const buckets = new Map();
+  T.traverse((m) => { if (!m.isMesh) return; let gq = m.geometry.clone().applyMatrix4(m.matrixWorld); if (gq.index) gq = gq.toNonIndexed();
+    if (!buckets.has(m.material)) buckets.set(m.material, []); buckets.get(m.material).push(gq); });
+  return [...buckets].map(([mat, list]) => ({ geo: mergeGeometries(list), mat, shadow: !MOBILE && mat !== WARM && mat !== lampGlow }));
+}
+function cottage(g, h) {
+  const key = COT_WALLS[h.n % COT_WALLS.length];
+  if (!COTTAGES[key]) COTTAGES[key] = buildCottage(key);
+  for (const part of COTTAGES[key]) { const m = new THREE.Mesh(part.geo, part.mat); m.castShadow = m.receiveShadow = part.shadow; g.add(m); }
+}
 const tmp = new THREE.Object3D();
 function padMesh(list, size, mat) {
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(size, 0.12, size), mat, Math.max(1, list.length));
@@ -420,12 +463,10 @@ for (const p of PLOTS) {
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
   if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 7.2, 7.2); }
   else if (h) {
-    add(boxG, matHouse, 0, 2, 0, g);
-    const roof = add(roofG, matRoof, 0, 5.5, 0, g); roof.rotation.y = Math.PI / 4;
-    add(doorG, doorMat, 0, 1.2, 3.52, g, false); add(winG, winMat, -2.2, 2.4, 3.52, g, false); add(winG, winMat, 2.2, 2.4, 3.52, g, false);
-    const l = label('@' + clean(h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9; g.add(l);
-    const d = dpSprite(h, 3, '#2EF2FF'); d.position.y = 11.8; g.add(d);
-    solid(p.x, p.z, 3.8, 3.8);
+    cottage(g, h);
+    const l = label('@' + clean(h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9.8; g.add(l);
+    const d = dpSprite(h, 3, '#2EF2FF'); d.position.y = 12.5; g.add(d);
+    solid(p.x, p.z, 4.6, 4.6);
   } else if (shop) {
     add(new THREE.BoxGeometry(7, 5, 7), M(shop.color || '#2EF2FF'), 0, 2.5, 0, g);
     const l = label('🏪 ' + shop.name, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.2 }); l.position.y = 8; g.add(l); solid(p.x, p.z, 3.8, 3.8);
