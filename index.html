@@ -77,7 +77,7 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button>
+    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
@@ -258,7 +258,7 @@ function boardTexture() {
   g.textAlign = 'left'; g.font = '700 42px sans-serif';
   list.slice(0, max).forEach((h, i) => { const col = Math.floor(i / per), row = i % per;
     g.fillStyle = h.vip ? '#FFD23F' : '#ffffff'; g.fillText(`${h.n}. @${clean(h.user)}${h.vip ? ' 👑' : ''}`, 90 + col * 500, 260 + row * 58); });
-  if (list.length > max) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.fillText(`+ ${list.length - max} പേർ കൂടി`, c.width / 2, 975); }
+  if (list.length > max) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.fillText(`+ ${list.length - max} പേർ കൂടി → എല്ലാവരും ❤️ Name Board-ൽ (Gate)`, c.width / 2, 975); }
   if (!list.length) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.font = "800 56px 'Noto Sans Malayalam', sans-serif"; g.fillText('ആദ്യത്തെ താമസക്കാരൻ നിങ്ങളാകാം 👀', c.width / 2, 520); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -352,7 +352,9 @@ const KX = 0, KZ = -(EDGE + 75);                          // 🏙️ BURJ KHALIF
 // ---------- 🎂 BIRTHDAY BILLBOARD (data: birthdays.js; fireworks on the day) ----------
 const BDX = 0, BDZ = -(EDGE + 32);
 const todayKey = (() => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
-const BDAYS = (window.BIRTHDAYS || []).filter((b) => b && b.date === todayKey);
+let BDAYS = (window.BIRTHDAYS || []).filter((b) => b && b.date === todayKey);
+if (!BDAYS.length && /bdaydemo/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname))   // reel recording only
+  BDAYS = [{ date: todayKey, name: 'നിങ്ങളുടെ Friend 🎂', msg: 'Mars-ലെ ആദ്യത്തെ Birthday Party ആരുടേത്? 👀' }];
 const fireworks = [];
 {
   const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const q = c.getContext('2d');
@@ -393,6 +395,34 @@ const fireworks = [];
       fireworks.push({ pts, pos, vel, n, t0: -k * 0.7, cx: 0, cy: 0, cz: 0 });
     }
   }
+}
+// ---------- ❤️ THANK YOU NAME BOARD: every resident's name (auto from houses.js), eye level, just south of town facing it ----------
+const NWZ = EDGE + 30;
+let NW_TOTAL = 30, NWX = 0;
+{
+  const names = C.houses.map((h) => ({ t: '@' + clean(h.user), vip: h.vip }));
+  const PER = 160, COLS = 8, ROWS = 20, panels = Math.max(1, Math.ceil(names.length / PER)), PW = 30, PH = 15, GAP = 1.5;
+  NW_TOTAL = panels * PW + (panels - 1) * GAP;
+  NWX = -(NW_TOTAL / 2 + 14);   // beside the main gate (not blocked by the arch)
+  const g = new THREE.Group(); g.position.set(NWX, 0, NWZ); g.rotation.y = Math.PI; scene.add(g);   // faces the town
+  for (let p = 0; p < panels; p++) {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const q = c.getContext('2d');
+    const gr = q.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#1b0b2e'); gr.addColorStop(1, '#2a0a06'); q.fillStyle = gr; q.fillRect(0, 0, 2048, 1024);
+    q.textBaseline = 'middle';
+    names.slice(p * PER, (p + 1) * PER).forEach((n, i) => {
+      const col = Math.floor(i / ROWS), row = i % ROWS, x = 34 + col * 252, y = 40 + row * 48.5;
+      let sz = 34; q.font = `700 ${sz}px sans-serif`; while (q.measureText(n.t).width > 238 && sz > 18) { sz -= 2; q.font = `700 ${sz}px sans-serif`; }
+      q.fillStyle = n.vip ? '#FFD23F' : '#ffffff'; q.fillText(n.t, x, y);
+    });
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const x = -NW_TOTAL / 2 + PW / 2 + p * (PW + GAP);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, 1.6 + PH / 2, 0.35); g.add(m);
+    add(new THREE.BoxGeometry(PW + 0.8, PH + 0.8, 0.4), M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.4 }), x, 1.6 + PH / 2, 0, g);
+  }
+  for (const x of [-NW_TOTAL / 2 - 0.8, NW_TOTAL / 2 + 0.8]) add(new THREE.BoxGeometry(1, 20, 1), M('#333'), x, 10, 0, g);
+  const head = label('❤️ THANK YOU! നിങ്ങളുടെ പേര് ഈ Board-ൽ ഉണ്ട്', { color: '#2B0A05', bg: '#FFD23F', size: 56, scale: 2.6 }); head.position.set(0, 1.6 + 15 + 3.2, 0); g.add(head);
+  const cnt = label(`🚀 ${names.length} പേർ · Mars Family`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 1.8 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); g.add(cnt);
+  solid(NWX, NWZ, NW_TOTAL / 2 + 1, 1);
 }
 function stepFireworks(t) {
   for (const F of fireworks) {
@@ -765,7 +795,7 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const GO = { names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)], ground: () => view(FX, 0, 40, 24, 0) };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
 
@@ -923,7 +953,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ };
+    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }
