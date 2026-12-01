@@ -77,19 +77,17 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
+    <button data-go="garage">🚗 Vehicles</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
 <div id="act">
-  <button id="bUp">▲</button><button id="bDown">▼</button><button id="bBoost">⚡</button>
+  <button id="bEnter" style="width:auto;min-width:60px;padding:0 16px;font-size:18px">🚗 കയറൂ</button><button id="bUp">▲</button><button id="bDown">▼</button><button id="bBoost">⚡</button>
 </div>
 <div id="hud"></div>
 <div id="hint"></div>
 <div id="modes">
-  <button data-m="map" title="Map">🗺️</button><button data-m="walk" title="Walk">🚶</button><button data-m="car" title="Car">🚗</button>
-  <button data-m="bike" title="Bike">🏍️</button><button data-m="rover" title="Mars buggy">🛻</button><button data-m="heli" title="Helicopter">🚁</button>
-  <button data-m="plane" title="Plane">✈️</button>
+  <button data-m="map" title="Map">🗺️</button><button data-m="walk" title="Walk">🚶</button>
 </div>
 <div class="card" id="card"></div>
 <div class="toast" id="toast"></div>
@@ -310,11 +308,15 @@ billboard(-B, 12, 0, 1);
   add(new THREE.BoxGeometry(5, 14, 5), M('#F4F1E8'), RX + 22, 7, -40); add(new THREE.BoxGeometry(7, 3, 7), M('#2EF2FF', { transparent: true, opacity: 0.7 }), RX + 22, 15.5, -40);
   solid(RX + 22, -40, 2.8, 2.8);
   const l = label('✈️ MARS AIRPORT', { color: '#2B0A05', bg: '#2EF2FF', size: 56, scale: 1.8 }); l.position.set(RX + 22, 21, -40); scene.add(l); }
-// football ground (west, outside town)
-{ const f = new THREE.Mesh(new THREE.PlaneGeometry(40, 26), M('#3BB273')); f.rotation.x = -Math.PI / 2; f.position.set(FX, 0.05, 0); scene.add(f);
-  const lines = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 26), new THREE.MeshBasicMaterial({ color: '#fff' })); lines.rotation.x = -Math.PI / 2; lines.position.set(FX, 0.07, 0); scene.add(lines);
-  for (const gx of [-20, 20]) add(new THREE.BoxGeometry(0.4, 3, 8), M('#ffffff'), FX + gx, 1.5, 0);
-  const l = label('Football ⚽', { size: 52, scale: 1.5 }); l.position.set(FX, 6, 0); scene.add(l); }
+// 🚁 helipad (south of town, east of the main gate)
+const HPX = 46, HPZ = EDGE + 24;
+{ const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d');
+  q.fillStyle = '#3a3a40'; q.beginPath(); q.arc(128, 128, 126, 0, Math.PI * 2); q.fill(); q.lineWidth = 10; q.strokeStyle = '#FFD23F'; q.beginPath(); q.arc(128, 128, 108, 0, Math.PI * 2); q.stroke();
+  q.fillStyle = '#ffffff'; q.font = 'bold 150px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('H', 128, 136);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshStandardMaterial({ map: tex })); pad.rotation.x = -Math.PI / 2; pad.position.set(HPX, 0.08, HPZ); pad.receiveShadow = true; scene.add(pad);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(new THREE.SphereGeometry(0.3, 8, 6), lampGlow, HPX + Math.cos(a) * 9.5, 0.3, HPZ + Math.sin(a) * 9.5, scene, false); }
+  const l = label('🚁 HELIPAD', { color: '#2B0A05', bg: '#FFD23F', size: 50, scale: 1.3 }); l.position.set(HPX, 9, HPZ); scene.add(l); }
 // ---------- built from the followers' ideas (most-liked comments) ----------
 function ideaSign(text, who, x, y, z, s = 1.6) {
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
@@ -738,6 +740,22 @@ const SPEC = {
 // ================= player =================
 const ply = { mode: 'map', x: ROADS[Math.floor(ROADS.length / 2)], z: EDGE - ROAD / 2, y: 0.3, h: Math.PI, v: 0, vy: 0 };
 const START = { x: ply.x, z: ply.z, h: Math.PI };
+// vehicles stay parked in the world: walk up to one and get in; get out and it stays where you left it
+const PARK = {
+  car: { x: START.x - 6, z: START.z, h: Math.PI / 2, y: 0.3 },
+  bike: { x: START.x - 12, z: START.z, h: Math.PI / 2, y: 0.3 },
+  rover: { x: START.x + 7, z: START.z, h: -Math.PI / 2, y: 0.3 },
+  heli: { x: HPX, z: HPZ, h: Math.PI, y: 0.3 },
+  plane: { x: RX, z: 110, h: Math.PI, y: 0.3 },
+};
+const VEMOJI = { car: '🚗', bike: '🏍️', rover: '🛻', heli: '🚁', plane: '✈️' };
+let walkerPose = null;
+function placeParked() { for (const k in PARK) if (k !== ply.mode) { const p = PARK[k], g = VEH[k].g; g.visible = true; g.position.set(p.x, p.y, p.z); g.rotation.set(0, p.h, 0); } }
+function nearVehicle() { let best = null, bd = 1e9; for (const k in PARK) { const p = PARK[k], d = Math.hypot(p.x - ply.x, p.z - ply.z); if (d < (k === 'plane' ? 10 : k === 'heli' ? 8 : 6.5) && d < bd) { bd = d; best = k; } } return best; }
+function enterExit() {
+  if (ply.mode === 'walk') { const k = nearVehicle(); if (k) setMode(k); }
+  else if (PARK[ply.mode]) { if (ply.y > 1.5) { toast('🛬 ആദ്യം താഴെ ഇറങ്ങൂ (land ചെയ്യൂ)'); return; } if (Math.abs(ply.v) > 3) { toast('🛑 ആദ്യം നിർത്തൂ'); return; } setMode('walk'); }
+}
 const fwd = () => V3(Math.sin(ply.h), 0, Math.cos(ply.h));
 
 // ================= UI =================
@@ -799,7 +817,8 @@ document.getElementById('searchForm').onsubmit = (e) => {
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
 const GO = { names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
-  palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)], ground: () => view(FX, 0, 40, 24, 0) };
+  palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)],
+  garage: () => [V3(START.x + 10, 26, START.z - 40), V3(START.x + 10, 0, START.z + 10)] };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
 
 // ================= controls: joystick, buttons, keyboard =================
@@ -821,13 +840,16 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 const HINTS = { map: '👆 drag / 🕹️: നീങ്ങാൻ · ✌️ രണ്ട് വിരൽ: തിരിക്കാൻ + zoom · 🖱️ right-drag: തിരിക്കാൻ',
-  walk: '🕹️ നടക്കാൻ · ⚡ ഓടാൻ', car: '🕹️ മുകളിലേക്ക് = ഓടിക്കാൻ · താഴേക്ക് = brake / reverse · ⚡ boost', bike: '🕹️ ഓടിക്കാൻ · ⚡ boost', rover: '🕹️ Mars buggy ഓടിക്കാൻ · ⚡ boost',
+  walk: '🕹️ നടക്കാൻ · വാഹനത്തിന്റെ അടുത്ത് ചെന്ന് "കയറൂ" (F) · ⚡ ഓടാൻ', car: '🕹️ മുകളിലേക്ക് = ഓടിക്കാൻ · താഴേക്ക് = brake / reverse · ⚡ boost', bike: '🕹️ ഓടിക്കാൻ · ⚡ boost', rover: '🕹️ Mars buggy ഓടിക്കാൻ · ⚡ boost',
   heli: '🕹️ പറക്കാൻ · ▲▼ ഉയരം', plane: '🕹️ മുകളിലേക്ക് = ഉയരാൻ · വശങ്ങളിലേക്ക് = തിരിയാൻ · ⚡ speed' };
 function setMode(m) {
   if (m === ply.mode) return;
-  const was = ply.mode; ply.mode = m;
-  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
-  for (const k in VEH) VEH[k].g.visible = k === m;
+  const was = ply.mode;
+  if (PARK[was]) PARK[was] = { x: ply.x, z: ply.z, h: ply.h, y: ply.y };   // park it right where you stopped
+  if (was === 'walk') walkerPose = { x: ply.x, z: ply.z, h: ply.h };
+  ply.mode = m;
+  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m || (b.dataset.m === 'walk' && !!PARK[m])));
+  VEH.walk.g.visible = m === 'walk'; placeParked();
   const drive = m !== 'map';
   controls.enabled = !drive; joy.style.display = 'block'; hud.style.display = drive ? 'block' : 'none';
   document.getElementById('bUp').classList.toggle('show', m === 'heli');
@@ -836,15 +858,29 @@ function setMode(m) {
   hint.textContent = HINTS[m];
   if (!drive) { if (!was) return; controls.target.set(ply.x, 0, ply.z); const f = fwd(); camera.position.set(ply.x - f.x * 40, 35, ply.z - f.z * 40); return; }
   ply.v = 0; ply.vy = 0;
-  if (m === 'plane') { ply.x = RX; ply.z = 110; ply.h = Math.PI; ply.y = 0.3; toast('✈️ Runway-യിൽ നിന്ന് take off ചെയ്യൂ: joystick മുകളിലേക്ക്!'); }
-  else if (m === 'heli') { ply.y = Math.max(ply.y, 0.3); }
-  else {
+  if (PARK[m]) {   // get in where it is parked
+    Object.assign(ply, { x: PARK[m].x, z: PARK[m].z, h: PARK[m].h, y: PARK[m].y });
+    if (m === 'plane') toast('✈️ Joystick മുകളിലേക്ക് = take off!'); else toast(VEMOJI[m] + ' കയറി! 🕹️ ഓടിക്കൂ');
+  } else if (m === 'walk') {
+    if (PARK[was]) {   // step out beside the vehicle
+      const rx = Math.cos(ply.h), rz = -Math.sin(ply.h), side = was === 'plane' ? 7 : 3;
+      ply.x += rx * side; ply.z += rz * side; if (blocked(ply.x, ply.z, 0.6)) { ply.x -= rx * side * 2; ply.z -= rz * side * 2; }
+    } else if (walkerPose) Object.assign(ply, walkerPose);
+    else { ply.x = START.x; ply.z = START.z; ply.h = START.h; }
     ply.y = 0.3;
-    if (was === 'map' || was === 'plane' || was === 'heli' || blocked(ply.x, ply.z, SPEC[m].r)) { ply.x = START.x; ply.z = START.z; ply.h = START.h; }
   }
   camFollow(1);
 }
-document.querySelectorAll('#modes button').forEach((b) => b.onclick = () => { closeCard(); setMode(b.dataset.m); });
+document.querySelectorAll('#modes button').forEach((b) => b.onclick = () => { closeCard(); if (b.dataset.m === 'walk' && PARK[ply.mode]) { enterExit(); return; } setMode(b.dataset.m); });
+const bEnter = document.getElementById('bEnter');
+bEnter.addEventListener('pointerdown', (e) => { e.preventDefault(); enterExit(); });
+addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && e.key.toLowerCase() === 'f') enterExit(); });
+function updateEnterBtn() {
+  let txt = null;
+  if (ply.mode === 'walk') { const k = nearVehicle(); if (k) txt = VEMOJI[k] + ' കയറൂ'; }
+  else if (PARK[ply.mode]) txt = '🚶 ഇറങ്ങൂ';
+  bEnter.classList.toggle('show', !!txt); if (txt && bEnter.textContent !== txt) bEnter.textContent = txt;
+}
 
 function input() {
   let x = move.x, y = -move.y;
@@ -921,7 +957,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const clock = new THREE.Clock(); let lastT = 0, frameNo = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
-  stepPeople(dt, t); stepPlayer(dt, t); if (fireworks.length) stepFireworks(t);
+  stepPeople(dt, t); stepPlayer(dt, t); if (fireworks.length) stepFireworks(t); updateEnterBtn();
   if ((frameNo = (frameNo + 1) % 15) === 0) updateTags();
   if (ply.mode === 'map') {
     { // spectator fly: joystick / WASD / arrows move the camera over the ground, Q/E down/up
@@ -954,7 +990,7 @@ renderer.setAnimationLoop(() => {
 });
 document.getElementById('loading').remove();
 const qs = new URLSearchParams(location.search), qh = parseInt(qs.get('h'), 10);
-ply.mode = ''; setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
+ply.mode = ''; placeParked(); setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
 if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
 // ---------- visit counter (free hits.sh badge; counts page opens on the public site only) ----------
 if (location.hostname === 'malluclips.github.io' && !qs.has('film')) {
