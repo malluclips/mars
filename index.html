@@ -95,6 +95,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const C = window.COLONY;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -274,41 +275,94 @@ const matHouse = M('#F4A582'), matVip = M('#FFD23F', { emissive: '#6a4a00', emis
 const matRoof = M('#7A2E1A'), matRoofVip = M('#B8860B'), doorMat = M('#2B0A05'), winMat = M('#2EF2FF', { emissive: '#0a6a70', emissiveIntensity: 0.6 });
 const boxG = new THREE.BoxGeometry(7, 4, 7), roofG = new THREE.ConeGeometry(5.8, 3, 4), doorG = new THREE.BoxGeometry(1.4, 2.4, 0.1), winG = new THREE.BoxGeometry(1.4, 1.1, 0.1);
 const pickables = [], floaters = [], vipFX = [];
-// ---------- VIP villa: 2-floor white & gold house, gold fence, red carpet, pool, glowing trees, light beam, spinning crown ----------
+// ---------- VIP mansion: 3-floor cream palace, slate roofs, corner towers, column porch, glowing arched windows, fountain, palms ----------
+// built once, merged by material (few draw calls, smooth on phones), then copied onto every VIP plot
+const CREAM = M('#F3E7CF', { roughness: 0.6, emissive: '#fff1d6', emissiveIntensity: 0.22 });
+const TRIM = M('#FFFFFF', { roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.18 });
+const SLATE = M('#3b404b', { roughness: 0.7 });
 const GOLD = M('#FFD23F', { metalness: 0.75, roughness: 0.25, emissive: '#5a3c00', emissiveIntensity: 0.35 });
-const WHITE = M('#FBF7EE', { roughness: 0.5, emissive: '#fff4e0', emissiveIntensity: 0.28 }), GLASS = M('#7FE9FF', { emissive: '#2EF2FF', emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.1 });
-const CARPET = M('#C1121F', { roughness: 0.9 }), WATER = M('#2EF2FF', { emissive: '#0aa6b5', emissiveIntensity: 0.5, transparent: true, opacity: 0.85 });
-const TILE = M('#3a2a1a', { roughness: 0.6 }), CRYSTAL = M('#B39DFF', { emissive: '#7a5cff', emissiveIntensity: 0.9 });
+const WARM = M('#FFC66B', { emissive: '#ff9a2e', emissiveIntensity: 0.9 });
+const DOORM = M('#6b3a1e', { roughness: 0.6 });
+const WATER = M('#2EF2FF', { emissive: '#0aa6b5', emissiveIntensity: 0.5, transparent: true, opacity: 0.85 });
+const LAWN = M('#3E8E41', { roughness: 1 }), HEDGE = M('#2E6B30', { roughness: 1 }), TRUNK = M('#7a5230'), LEAF = M('#3FA34D');
 const beamMat = new THREE.MeshBasicMaterial({ color: '#FFD23F', transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const prism = () => { const g = new THREE.CylinderGeometry(1, 1, 1, 3); g.rotateX(-Math.PI / 2); return g; };   // triangle (apex up), depth along z
+function buildMansion() {
+  const T = new THREE.Group();
+  const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, T, false);
+  const cyl = (rt, rb, h, seg, mat, x, y, z) => add(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, T, false);
+  const disc = (r, mat, x, y, z) => { const d = cyl(r, r, 0.1, 16, mat, x, y, z); d.rotation.x = Math.PI / 2; return d; };
+  const arch = (x, y, z, w = 1.1, h = 1.7, mat = WARM) => {
+    box(w, h, 0.12, mat, x, y, z);
+    const a = add(new THREE.CylinderGeometry(w / 2, w / 2, 0.12, 12, 1, false, -Math.PI / 2, Math.PI), mat, x, y + h / 2, z, T, false); a.rotation.x = -Math.PI / 2;
+    box(w + 0.3, 0.15, 0.3, TRIM, x, y - h / 2 - 0.05, z + 0.05);
+  };
+  // lawn, stone path, hedges, gate
+  box(15, 0.2, 15, LAWN, 0, 0.1, 0);
+  box(2.4, 0.06, 4.6, TRIM, 0, 0.23, 5.2);
+  box(15, 1, 0.8, HEDGE, 0, 0.6, -7.1); box(0.8, 1, 15, HEDGE, -7.1, 0.6, 0); box(0.8, 1, 15, HEDGE, 7.1, 0.6, 0);
+  box(5.6, 1, 0.8, HEDGE, -4.4, 0.6, 7.1); box(5.6, 1, 0.8, HEDGE, 4.4, 0.6, 7.1);
+  for (const x of [-1.5, 1.5]) { box(0.7, 2.4, 0.7, TRIM, x, 1.4, 7.1); add(new THREE.SphereGeometry(0.3, 10, 8), lampGlow, x, 2.9, 7.1, T, false); }
+  // main body (2 floors) + bands
+  box(11, 7, 7, CREAM, 0, 3.7, -3);
+  box(11.3, 0.3, 7.3, TRIM, 0, 3.75, -3);
+  box(11.5, 0.45, 7.5, TRIM, 0, 7.35, -3);
+  // mansard slate roof (3rd floor) + flat top
+  { const g = new THREE.CylinderGeometry(0.7071 * 0.7, 0.7071, 1, 4, 1); g.rotateY(Math.PI / 4); const r = add(g, SLATE, 0, 9.05, -3, T, false); r.scale.set(11.4, 3, 7.4); }
+  box(8.2, 0.25, 5.3, TRIM, 0, 10.6, -3);
+  // dormer windows on the roof
+  for (const x of [-3.4, 3.4]) { box(1.4, 1.5, 1.2, CREAM, x, 8.9, 0.1); const gb = add(prism(), CREAM, x, 9.95, 0.1, T, false); gb.scale.set(0.95, 0.6, 1.3); disc(0.35, WARM, x, 8.9, 0.72); }
+  // central cupola with gold finial
+  box(2.4, 1.8, 2.4, CREAM, 0, 11.6, -3); disc(0.4, WARM, 0, 11.6, -1.76);
+  { const g = new THREE.CylinderGeometry(0.25, 1.75, 1.8, 4); g.rotateY(Math.PI / 4); add(g, SLATE, 0, 13.4, -3, T, false); }
+  add(new THREE.SphereGeometry(0.3, 10, 8), GOLD, 0, 14.5, -3, T, false); cyl(0.05, 0.05, 0.8, 6, GOLD, 0, 15, -3);
+  // two corner towers with slate cones
+  for (const x of [-6, 6]) {
+    box(2.8, 9.6, 2.8, CREAM, x, 5, -0.6); box(3.1, 0.35, 3.1, TRIM, x, 3.75, -0.6); box(3.2, 0.45, 3.2, TRIM, x, 9.9, -0.6);
+    cyl(1.5, 1.5, 0.9, 16, CREAM, x, 10.55, -0.6);
+    add(new THREE.ConeGeometry(1.7, 3.4, 16), SLATE, x, 12.7, -0.6, T, false);
+    add(new THREE.SphereGeometry(0.25, 10, 8), GOLD, x, 14.5, -0.6, T, false);
+    arch(x, 2, 0.82, 1, 1.6); arch(x, 5.5, 0.82, 1, 1.6); disc(0.35, WARM, x, 10.55, 0.92);
+  }
+  // glowing arched windows on both floors + door
+  for (const x of [-3.5, -1.6, 1.6, 3.5]) { arch(x, 2.0, 0.56); arch(x, 5.5, 0.56); }
+  box(1.5, 2.6, 0.12, DOORM, 0, 1.6, 0.56);
+  { const a = add(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 12, 1, false, -Math.PI / 2, Math.PI), DOORM, 0, 2.9, 0.56, T, false); a.rotation.x = -Math.PI / 2; }
+  for (const x of [-1.1, 1.1]) add(new THREE.SphereGeometry(0.2, 8, 6), lampGlow, x, 3.2, 0.75, T, false);
+  // column porch with triangle top (pediment)
+  box(6.4, 0.3, 3, TRIM, 0, 0.35, 2.0);
+  for (const x of [-2.6, -0.9, 0.9, 2.6]) { cyl(0.28, 0.32, 6.6, 12, TRIM, x, 3.8, 3.0); box(0.75, 0.3, 0.75, TRIM, x, 0.65, 3.0); box(0.75, 0.3, 0.75, TRIM, x, 7.2, 3.0); }
+  box(6.6, 0.6, 3.2, TRIM, 0, 7.6, 1.95);
+  { const p = add(prism(), CREAM, 0, 8.44, 3.3, T, false); p.scale.set(3.81, 1.07, 0.6); }
+  disc(0.35, GOLD, 0, 8.4, 3.62);
+  // first-floor balconies with railings
+  for (const sx of [-1, 1]) { const cx = sx * 4.1;
+    box(3.6, 0.25, 1.2, TRIM, cx, 3.95, 1.1); box(3.6, 0.15, 0.15, TRIM, cx, 4.85, 1.65);
+    for (let k = -1.6; k <= 1.61; k += 0.4) cyl(0.07, 0.09, 0.75, 6, TRIM, cx + k, 4.45, 1.65); }
+  // fountain + palm trees + bushes
+  cyl(1.3, 1.45, 0.5, 20, TRIM, -4.3, 0.45, 4.8); cyl(1.15, 1.15, 0.1, 20, WATER, -4.3, 0.68, 4.8);
+  cyl(0.15, 0.2, 1.4, 8, TRIM, -4.3, 1.2, 4.8); cyl(0.55, 0.25, 0.25, 14, TRIM, -4.3, 1.95, 4.8); cyl(0.45, 0.45, 0.06, 14, WATER, -4.3, 2.07, 4.8);
+  for (const [x, z] of [[4.4, 5.4], [6.1, 2.8], [-6.2, 6.2]]) {
+    const tr = cyl(0.14, 0.24, 4.2, 6, TRUNK, x, 2.3, z); tr.rotation.z = 0.08;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const lf = box(2.6, 0.08, 0.55, LEAF, x + Math.cos(a) * 1.1, 4.3, z + Math.sin(a) * 1.1); lf.rotation.y = -a; lf.rotation.z = -0.35; }
+  }
+  for (const x of [-4.5, -2.6, 2.6, 4.5]) add(new THREE.SphereGeometry(0.55, 10, 8), LEAF, x, 0.6, 1.3, T, false);
+  // bake: one mesh per material
+  T.updateMatrixWorld(true);
+  const buckets = new Map();
+  T.traverse((m) => { if (!m.isMesh) return; let g = m.geometry.clone().applyMatrix4(m.matrixWorld); if (g.index) g = g.toNonIndexed();
+    if (!buckets.has(m.material)) buckets.set(m.material, []); buckets.get(m.material).push(g); });
+  return [...buckets].map(([mat, list]) => ({ geo: mergeGeometries(list), mat, shadow: !MOBILE && mat !== WATER && mat !== WARM && mat !== lampGlow }));
+}
+let MANSION = null;
 function vipVilla(g, h) {
-  add(new THREE.BoxGeometry(15, 0.2, 15), TILE, 0, 0.1, 0, g, false);                       // dark marble lot
-  add(new THREE.BoxGeometry(10, 4.2, 7), WHITE, 0, 2.1, -2.5, g);                           // ground floor
-  add(new THREE.BoxGeometry(10.4, 0.4, 7.4), GOLD, 0, 4.4, -2.5, g);                        // gold band
-  add(new THREE.BoxGeometry(7.5, 3.6, 5.5), WHITE, -1, 6.4, -3, g);                         // first floor
-  add(new THREE.BoxGeometry(8.2, 0.5, 6.2), GOLD, -1, 8.45, -3, g);                         // gold flat roof
-  add(new THREE.BoxGeometry(3, 0.25, 1.6), GOLD, 2.2, 4.7, 1.2, g, false);                  // balcony
-  for (const x of [1, 3.4]) add(new THREE.BoxGeometry(0.12, 0.9, 0.12), GOLD, x, 5.2, 1.95, g, false);
-  add(new THREE.BoxGeometry(3.2, 0.12, 0.12), GOLD, 2.2, 5.6, 1.95, g, false);
-  for (const x of [-3.6, -1.2, 1.2, 3.6]) add(new THREE.BoxGeometry(1.5, 2.2, 0.1), GLASS, x, 2.3, 1.02, g, false);   // big glass front
-  for (const x of [-3, 1]) add(new THREE.BoxGeometry(2, 1.6, 0.1), GLASS, x, 6.5, -0.2, g, false);
-  for (const x of [-4.6, 4.6]) add(new THREE.CylinderGeometry(0.35, 0.35, 4.2, 12), GOLD, x, 2.1, 1.4, g);         // gold pillars
-  add(new THREE.BoxGeometry(1.6, 3, 0.15), GOLD, 0, 1.5, 1.05, g, false);                    // gold door
-  add(new THREE.BoxGeometry(2, 0.06, 6.2), CARPET, 0, 0.23, 4.4, g, false);                  // red carpet to the road
-  const pool = add(new THREE.BoxGeometry(4.4, 0.1, 3), WATER, -4.6, 0.25, 4.6, g, false);   // pool
-  add(new THREE.BoxGeometry(4.8, 0.3, 0.2), WHITE, -4.6, 0.3, 3.0, g, false); add(new THREE.BoxGeometry(4.8, 0.3, 0.2), WHITE, -4.6, 0.3, 6.2, g, false);
-  for (const [x, z] of [[5.2, 5.6], [5.2, 3.2], [-6.4, -6.2]]) {                             // glowing crystal trees
-    add(new THREE.CylinderGeometry(0.15, 0.2, 1.6, 6), M('#5a3a20'), x, 0.9, z, g, false);
-    const c = add(new THREE.OctahedronGeometry(0.9, 0), CRYSTAL, x, 2.3, z, g, false); vipFX.push({ spin: c, k: 1.5 }); }
-  const fenceG = new THREE.BoxGeometry(0.25, 1.1, 0.25), railX = new THREE.BoxGeometry(15, 0.15, 0.15), railZ = new THREE.BoxGeometry(0.15, 0.15, 15);
-  for (let i = -7; i <= 7; i += 1.75) { add(fenceG, GOLD, i, 0.65, -7.4, g, false); add(fenceG, GOLD, -7.4, 0.65, i, g, false); add(fenceG, GOLD, 7.4, 0.65, i, g, false); if (Math.abs(i) > 1.5) add(fenceG, GOLD, i, 0.65, 7.4, g, false); }
-  add(railX, GOLD, 0, 1.15, -7.4, g, false); add(railZ, GOLD, -7.4, 1.15, 0, g, false); add(railZ, GOLD, 7.4, 1.15, 0, g, false);
-  for (const x of [-4.6, 4.6]) add(new THREE.BoxGeometry(5.6, 0.15, 0.15), GOLD, x, 1.15, 7.4, g, false);
-  for (const x of [-1.4, 1.4]) { add(new THREE.BoxGeometry(0.5, 2.4, 0.5), GOLD, x, 1.2, 7.4, g, false); add(new THREE.SphereGeometry(0.35, 10, 8), lampGlow, x, 2.6, 7.4, g, false); }
-  const beam = add(new THREE.CylinderGeometry(1.2, 2.6, 60, 20, 1, true), beamMat, 0, 38, -2.5, g, false);   // light beam into the sky
-  const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 15.5, -2.5); g.add(crown);
-  const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 13, -2.5); g.add(vip);
-  const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 11, -2.5); g.add(l);
-  vipFX.push({ crown, beam, pool, ph: rnd(h.n) * 6 });
+  if (!MANSION) MANSION = buildMansion();
+  for (const part of MANSION) { const m = new THREE.Mesh(part.geo, part.mat); m.castShadow = m.receiveShadow = part.shadow; g.add(m); }
+  const beam = add(new THREE.CylinderGeometry(1.2, 2.6, 60, 20, 1, true), beamMat, 0, 46, -3, g, false);   // gold light beam into the sky
+  const crown = label('👑', { bg: 'rgba(0,0,0,0)', size: 80, scale: 2.6 }); crown.position.set(0, 20.5, -3); g.add(crown);
+  const vip = label('VIP VILLA', { color: '#2B0A05', bg: '#FFD23F', size: 46, scale: 1.1 }); vip.position.set(0, 18.2, -3); g.add(vip);
+  const l = label('@' + clean(h.user), { color: '#FFD23F', bg: 'rgba(20,8,0,0.8)', size: 46, scale: 1.4 }); l.position.set(0, 16.6, -3); g.add(l);
+  vipFX.push({ crown, beam, base: 20.5, ph: rnd(h.n) * 6 });
 }
 const padPlots = [];
 for (const p of PLOTS) if (!byNum[p.n] && !shopBySlot[p.n]) padPlots.push(p);
@@ -322,7 +376,7 @@ for (const p of PLOTS) {
   const isFree = !h && !shop && p.n > maxN && p.n <= maxN + FREE;
   if (!h && !shop && !isFree) continue;
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
-  if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 5.4, 5.4); }
+  if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 7.2, 7.2); }
   else if (h) {
     add(boxG, matHouse, 0, 2, 0, g);
     const roof = add(roofG, matRoof, 0, 5.5, 0, g); roof.rotation.y = Math.PI / 4;
@@ -605,7 +659,7 @@ renderer.setAnimationLoop(() => {
   hl.scale.setScalar(1 + 0.08 * Math.sin(t * 5)); rk.rotation.y = t * 0.2;
   for (const v of vipFX) {
     if (v.spin) { v.spin.rotation.y = t * v.k; continue; }
-    v.crown.position.y = 15.5 + Math.sin(t * 2 + v.ph) * 0.5; v.beam.material.opacity = 0.14 + 0.06 * Math.sin(t * 3 + v.ph); v.beam.rotation.y = t * 0.3;
+    v.crown.position.y = v.base + Math.sin(t * 2 + v.ph) * 0.5; v.beam.material.opacity = 0.14 + 0.06 * Math.sin(t * 3 + v.ph); v.beam.rotation.y = t * 0.3;
   }
   for (const s of floaters) { s.f.position.y = 1.5 + Math.sin(t * 2 + s.n) * 0.5; s.f.rotation.y = t * 0.6; }
   renderer.render(scene, camera);
