@@ -77,7 +77,7 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="ground">⚽ Ground</button>
+    <button data-go="ground">⚽ Ground</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
@@ -312,6 +312,42 @@ billboard(-B, 12, 0, 1);
   const lines = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 26), new THREE.MeshBasicMaterial({ color: '#fff' })); lines.rotation.x = -Math.PI / 2; lines.position.set(FX, 0.07, 0); scene.add(lines);
   for (const gx of [-20, 20]) add(new THREE.BoxGeometry(0.4, 3, 8), M('#ffffff'), FX + gx, 1.5, 0);
   const l = label('Football ⚽', { size: 52, scale: 1.5 }); l.position.set(FX, 6, 0); scene.add(l); }
+// ---------- built from the followers' ideas (most-liked comments) ----------
+function ideaSign(text, who, x, y, z, s = 1.6) {
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const a = label(text, { color: '#2B0A05', bg: '#FFD23F', size: 54, scale: s }); a.position.y = 2.2 * s / 1.6; g.add(a);
+  const b = label('💡 Idea by @' + who.user, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: s * 0.85 }); g.add(b);
+  const d = dpSprite(who, 4 * s / 1.6, '#FFD23F'); d.position.y = 5.6 * s / 1.6; g.add(d);
+}
+const TX = FX, TZ = 80;                                   // ⚽ TURF (idea @aflah_2200, 13 likes)
+{ const c = document.createElement('canvas'); c.width = 256; c.height = 512; const q = c.getContext('2d');
+  for (let i = 0; i < 10; i++) { q.fillStyle = i % 2 ? '#2f9e4f' : '#38b25a'; q.fillRect(0, i * 51.2, 256, 51.2); }
+  q.strokeStyle = '#ffffff'; q.lineWidth = 4; q.strokeRect(8, 8, 240, 496); q.beginPath(); q.moveTo(8, 256); q.lineTo(248, 256); q.stroke();
+  q.beginPath(); q.arc(128, 256, 40, 0, Math.PI * 2); q.stroke(); q.strokeRect(68, 8, 120, 60); q.strokeRect(68, 444, 120, 60);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(30, 50), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })); f.rotation.x = -Math.PI / 2; f.position.set(TX, 0.06, TZ); f.receiveShadow = true; scene.add(f);
+  const net = new THREE.MeshBasicMaterial({ color: '#9fd6ff', transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+  for (const [w, d, x, z] of [[32, 0, 0, -26], [32, 0, 0, 26], [0, 52, -16, 0], [0, 52, 16, 0]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w || d, 7), net); m.position.set(TX + x, 3.5, TZ + z); if (!w) m.rotation.y = Math.PI / 2; scene.add(m); }
+  for (const [x, z] of [[-16, -26], [16, -26], [-16, 26], [16, 26]]) { add(new THREE.CylinderGeometry(0.25, 0.3, 14, 8), M('#555'), TX + x, 7, TZ + z); add(new THREE.BoxGeometry(2.4, 1, 0.6), lampGlow, TX + x, 14.2, TZ + z, scene, false); }
+  for (const z of [-24, 24]) { add(new THREE.BoxGeometry(6, 0.25, 0.25), M('#ffffff'), TX, 2.2, TZ + z); for (const x of [-3, 3]) add(new THREE.BoxGeometry(0.25, 2.2, 0.25), M('#ffffff'), TX + x, 1.1, TZ + z); }
+  solid(TX, TZ, 16, 26.5);
+  ideaSign('⚽ MARS TURF', { user: 'aflah_2200', dp: true }, TX, 20, TZ); }
+const KX = 0, KZ = -(EDGE + 75);                          // 🏙️ BURJ KHALIFA (idea @nabeel__x___10)
+{ const glass = M('#9fc9e6', { metalness: 0.7, roughness: 0.15, emissive: '#2a5a7a', emissiveIntensity: 0.35 }), band = M('#e8f6ff', { emissive: '#bfe8ff', emissiveIntensity: 0.6 });
+  const T = new THREE.Group(); T.position.set(KX, 0, KZ); scene.add(T);
+  const tiers = [[16, 40], [13, 34], [10.5, 30], [8.5, 26], [6.5, 22], [4.8, 18], [3.2, 14]]; let y = 0;
+  tiers.forEach(([r, h], i) => {
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + i * 0.25, w = add(new THREE.BoxGeometry(r * 0.55, h, r * 1.05), glass, Math.cos(a) * r * 0.45, y + h / 2, Math.sin(a) * r * 0.45, T); w.rotation.y = -a; }
+    add(new THREE.CylinderGeometry(r * 0.42, r * 0.46, h, 12), glass, 0, y + h / 2, 0, T);
+    add(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.6, 12), band, 0, y + h, 0, T, false);
+    y += h;
+  });
+  add(new THREE.CylinderGeometry(0.4, 1.6, 40, 8), M('#dfe9f0', { metalness: 0.8, roughness: 0.2 }), 0, y + 20, 0, T);   // spire
+  add(new THREE.SphereGeometry(1, 10, 8), lampGlow, 0, y + 40.5, 0, T, false);
+  add(new THREE.CylinderGeometry(26, 28, 1, 32), M('#c9b89a'), 0, 0.5, 0, T);
+  solid(KX, KZ, 14, 14);
+  ideaSign('🏙️ MARS KHALIFA', { user: 'nabeel__x___10', dp: true }, KX, 30, KZ + 22, 2.4); }
 
 // ================= houses, shops and plots =================
 const byNum = {}, byUser = {};
@@ -674,7 +710,7 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const GO = { turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)], ground: () => view(FX, 0, 40, 24, 0) };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
 
