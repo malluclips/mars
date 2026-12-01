@@ -144,8 +144,10 @@ scene.fog = new THREE.Fog('#5a1f10', innerWidth < innerHeight ? 320 : 160, inner
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 1400);
 const controls = new MapControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.screenSpacePanning = false; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 420;
-controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+// spectator style: 1 finger / left mouse = move around, 2 fingers / right mouse = turn + zoom
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.panSpeed = 1.2;
 const PORTRAIT = innerWidth < innerHeight ? 1.6 : 1;
 const HOME = { pos: V3(0, (EDGE * 1.05 + 40) * PORTRAIT, (EDGE * 1.25 + 40) * PORTRAIT), target: V3(0, 0, 10) };
 camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
@@ -417,6 +419,7 @@ let NW_TOTAL = 30, NWX = 0;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const x = -NW_TOTAL / 2 + PW / 2 + p * (PW + GAP);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, 1.6 + PH / 2, 0.35); g.add(m);
+    const mb = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex })); mb.position.set(-x, 1.6 + PH / 2, -0.35); mb.rotation.y = Math.PI; g.add(mb);   // readable from the other side too
     add(new THREE.BoxGeometry(PW + 0.8, PH + 0.8, 0.4), M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.4 }), x, 1.6 + PH / 2, 0, g);
   }
   for (const x of [-NW_TOTAL / 2 - 0.8, NW_TOTAL / 2 + 0.8]) add(new THREE.BoxGeometry(1, 20, 1), M('#333'), x, 10, 0, g);
@@ -817,7 +820,7 @@ addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; k
 addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-const HINTS = { map: '👆 drag: ചുറ്റും നോക്കാൻ · 🤏 zoom · താഴെ ഒരു vehicle തിരഞ്ഞെടുക്കൂ 👇',
+const HINTS = { map: '👆 drag / 🕹️: നീങ്ങാൻ · ✌️ രണ്ട് വിരൽ: തിരിക്കാൻ + zoom · 🖱️ right-drag: തിരിക്കാൻ',
   walk: '🕹️ നടക്കാൻ · ⚡ ഓടാൻ', car: '🕹️ മുകളിലേക്ക് = ഓടിക്കാൻ · താഴേക്ക് = brake / reverse · ⚡ boost', bike: '🕹️ ഓടിക്കാൻ · ⚡ boost', rover: '🕹️ Mars buggy ഓടിക്കാൻ · ⚡ boost',
   heli: '🕹️ പറക്കാൻ · ▲▼ ഉയരം', plane: '🕹️ മുകളിലേക്ക് = ഉയരാൻ · വശങ്ങളിലേക്ക് = തിരിയാൻ · ⚡ speed' };
 function setMode(m) {
@@ -826,7 +829,7 @@ function setMode(m) {
   document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
   for (const k in VEH) VEH[k].g.visible = k === m;
   const drive = m !== 'map';
-  controls.enabled = !drive; joy.style.display = drive ? 'block' : 'none'; hud.style.display = drive ? 'block' : 'none';
+  controls.enabled = !drive; joy.style.display = 'block'; hud.style.display = drive ? 'block' : 'none';
   document.getElementById('bUp').classList.toggle('show', m === 'heli');
   document.getElementById('bDown').classList.toggle('show', m === 'heli');
   document.getElementById('bBoost').classList.toggle('show', drive);
@@ -921,6 +924,18 @@ renderer.setAnimationLoop(() => {
   stepPeople(dt, t); stepPlayer(dt, t); if (fireworks.length) stepFireworks(t);
   if ((frameNo = (frameNo + 1) % 15) === 0) updateTags();
   if (ply.mode === 'map') {
+    { // spectator fly: joystick / WASD / arrows move the camera over the ground, Q/E down/up
+      const I = input(), up = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
+      if (I.x || I.y || up) {
+        fly = null; autoSpin = false;
+        const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+        const right = new THREE.Vector3().crossVectors(dir, V3(0, 1, 0)).normalize();
+        const sp = Math.min(160, Math.max(20, camera.position.distanceTo(controls.target) * 0.45)) * dt * (I.boost ? 2.5 : 1);
+        const step = dir.multiplyScalar(I.y * sp).add(right.multiplyScalar(I.x * sp)); step.y = up * sp * 0.6;
+        const lim = FLAT + 100, nt = controls.target.clone().add(step);
+        if (Math.abs(nt.x) < lim && Math.abs(nt.z) < lim) { camera.position.add(step); controls.target.add(step); camera.position.y = Math.max(camera.position.y, 4); }
+      }
+    }
     if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
     if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(V3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
