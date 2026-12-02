@@ -77,7 +77,7 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="garage">🚗 Vehicles</button><button data-go="mall">🛍️ Mall</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
+    <button data-go="garage">🚗 Vehicles</button><button data-go="mall">🛍️ Mall</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button><button data-go="town2">🏙️ Town 2</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
@@ -112,7 +112,9 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // ================= town layout: square blocks, straight roads between them =================
 const B = 44, ROAD = 12, BLK = B - ROAD;          // block pitch 44 = 32 m block + 12 m road
 const FREE = 6;                                   // glowing free plots after the last house
-const maxN = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
+const T2H = C.houses.filter((h) => h.town === 2);              // followers after #212 live in TOWN 2
+const MAXALL = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
+const maxN = Math.max(0, ...C.houses.filter((h) => h.town !== 2).map((h) => h.n), ...C.shops.map((s) => s.slot));   // town 1
 const RES = { '0,0': 'plaza', '1,0': 'palace', '-1,0': 'rocket' };
 const VIPN = 10;                                  // houses #1-10 are VIP: each gets a whole block (estate) with space around it
 const needNormal = Math.max(0, maxN - VIPN) + FREE + 12;
@@ -127,6 +129,24 @@ const PLOTS = []; let n = 0;
 // VIP estates: the 10 blocks nearest the plaza, one mansion in the middle of each, front facing the plaza
 blocks.slice(0, VIPN).forEach(([i, j]) => { n++; PLOTS.push({ n, x: i * B, z: j * B, vip: true, face: j < 0 ? 0 : j > 0 ? Math.PI : i < 0 ? Math.PI / 2 : -Math.PI / 2 }); });
 for (const [i, j] of blocks.slice(VIPN)) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) { n++; PLOTS.push({ n, x: i * B + ox, z: j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 }); }
+// ================= TOWN 2: south of the main gate, joined by a straight highway; grows with its people =================
+const T2 = T2H.length > 0;
+let N2 = 5; while (N2 * N2 - 1 < Math.ceil((T2H.length + FREE + 8) / 4)) N2 += 2;
+const H2 = (N2 - 1) / 2, EDGE2 = H2 * B + BLK / 2 + ROAD;
+const T2Z = T2 ? EDGE + 160 + EDGE2 : 0;                // centre of town 2 (z)
+const ROADS2 = [-(EDGE2 - ROAD / 2)]; for (let k = -H2; k < H2; k++) ROADS2.push((k + 0.5) * B); ROADS2.push(EDGE2 - ROAD / 2);
+const blocks2 = [];
+if (T2) for (let i = -H2; i <= H2; i++) for (let j = -H2; j <= H2; j++) if (i || j) blocks2.push([i, j]);
+blocks2.sort((a, b) => (Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1]))) || (Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])));
+{ const nums = T2H.map((h) => h.n).sort((a, b) => a - b); for (let k = 1; k <= FREE; k++) nums.push(MAXALL + k);
+  let q = 0;
+  for (const [i, j] of blocks2) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) if (q < nums.length) PLOTS.push({ n: nums[q++], x: i * B + ox, z: T2Z + j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2, town2: true }); }
+// flat land = town 1 + highway + town 2 (hills only outside); <0 inside, >0 outside (metres)
+function flatD(x, z) {
+  let d = Math.max(Math.abs(x), Math.abs(z)) - (EDGE + 130);
+  if (T2) d = Math.min(d, Math.max(Math.abs(x) - (EDGE2 + 70), Math.abs(z - T2Z) - (EDGE2 + 70)), Math.max(Math.abs(x) - 40, z < 0 ? 1e9 : z - T2Z));
+  return d;
+}
 const RX = EDGE + 50;                              // airport runway (east, outside town)
 const FX = -(EDGE + 50);                           // football ground (west, outside town)
 
@@ -163,14 +183,16 @@ const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, ...o });
 function add(geo, mat, x, y, z, g = scene, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } g.add(m); return m; }
 
 // Mars ground: flat where we live, hills far away
-const ground = new THREE.PlaneGeometry(2000, 2000, 110, 110); ground.rotateX(-Math.PI / 2);
+const GS = Math.max(2000, 2 * (T2Z + EDGE2 + 320));
+const ground = new THREE.PlaneGeometry(GS, GS, 130, 130); ground.rotateX(-Math.PI / 2);
 const gp = ground.attributes.position;
 const FLAT = EDGE + 130;
-function groundH(x, z) { const d = Math.max(Math.abs(x), Math.abs(z)) - FLAT; return d > 0 ? Math.max(0, (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + d * 0.18) : 0; }
+function groundH(x, z) { const d = flatD(x, z); return d > 0 ? Math.max(0, (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + d * 0.18) : 0; }
 for (let i = 0; i < gp.count; i++) gp.setY(i, groundH(gp.getX(i), gp.getZ(i)));
 ground.computeVertexNormals();
 const groundMesh = new THREE.Mesh(ground, M('#B9441A', { roughness: 1 })); groundMesh.receiveShadow = true; scene.add(groundMesh);
 for (let i = 0; i < 60; i++) { const r = 2 + rnd(i) * 7, a = rnd(i + 2) * Math.PI * 2, d = EDGE + 150 + rnd(i + 3) * 300;
+  if (flatD(Math.cos(a) * d, Math.sin(a) * d) < 10) continue;
   add(new THREE.DodecahedronGeometry(r, 0), M('#7A2E12', { roughness: 1 }), Math.cos(a) * d, r * 0.3, Math.sin(a) * d); }
 
 // asphalt + blocks (raised soil) = roads in between, centre lines, street lamps
@@ -198,6 +220,33 @@ const lampGlow = M('#FFE9A8', { emissive: '#FFD23F', emissiveIntensity: 1.2 }), 
   const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length), o = new THREE.Object3D();
   spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
   scene.add(poles, bulbs); }
+if (T2) { // TOWN 2 ground: asphalt, blocks (2 instanced draws), road lines, lamps + the highway from the main gate
+  const a2 = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, EDGE2 * 2), M('#2f2624', { roughness: 1 })); a2.rotateX(-Math.PI / 2); a2.position.set(0, 0.02, T2Z); a2.receiveShadow = true; scene.add(a2);
+  const o = new THREE.Object3D(), plain = blocks2, im = new THREE.InstancedMesh(blockGeo, blockMat, plain.length);
+  plain.forEach(([i, j], k) => { o.position.set(i * B, 0.15, T2Z + j * B); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.receiveShadow = true; scene.add(im);
+  const pz = new THREE.Mesh(blockGeo, plazaMat); pz.position.set(0, 0.15, T2Z); scene.add(pz);
+  const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#FFD23F'; g.fillRect(0, 0, 34, 8);
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(EDGE2 * 2 / 8, 1);
+  const lm = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+  for (const r of ROADS2) {
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, 0.35), lm); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.05, T2Z + r); scene.add(a);
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, 0.35), lm); b.rotation.x = -Math.PI / 2; b.rotation.z = Math.PI / 2; b.position.set(r, 0.05, T2Z); scene.add(b);
+  }
+  // highway: main gate (z = EDGE) -> town 2 north gate
+  const z0 = EDGE - 1, z1 = T2Z - EDGE2 + 1, L = z1 - z0;
+  const hw = new THREE.Mesh(new THREE.PlaneGeometry(14, L), M('#2f2624', { roughness: 1 })); hw.rotateX(-Math.PI / 2); hw.position.set(0, 0.03, z0 + L / 2); hw.receiveShadow = true; scene.add(hw);
+  const tex2 = tex.clone(); tex2.needsUpdate = true; tex2.repeat.set(L / 8, 1);
+  const hl2 = new THREE.Mesh(new THREE.PlaneGeometry(L, 0.35), new THREE.MeshBasicMaterial({ map: tex2, transparent: true })); hl2.rotation.x = -Math.PI / 2; hl2.rotation.z = Math.PI / 2; hl2.position.set(0, 0.05, z0 + L / 2); scene.add(hl2);
+  for (const sx of [-7.6, 7.6]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(0.4, L), new THREE.MeshBasicMaterial({ color: '#ffffff' })); e.rotation.x = -Math.PI / 2; e.position.set(sx, 0.05, z0 + L / 2); scene.add(e); }
+  const spots = [];
+  for (let a = 0; a < ROADS2.length - 1; a++) for (let b = 0; b < ROADS2.length - 1; b++) spots.push([(ROADS2[a] + ROADS2[a + 1]) / 2 - BLK / 2 - 0.2, T2Z + (ROADS2[b] + ROADS2[b + 1]) / 2 - BLK / 2 - 0.2]);
+  for (let z = z0 + 10; z < z1; z += 24) spots.push([-9, z], [9, z]);
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length);
+  spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
+  scene.add(poles, bulbs);
+  const bd = new THREE.Mesh(new THREE.RingGeometry(EDGE2 + 0.6, EDGE2 + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' }));
+  bd.rotation.x = -Math.PI / 2; bd.position.set(0, 0.06, T2Z); bd.scale.setScalar(Math.SQRT2); scene.add(bd);
+}
 // glowing colony border + entrance arch (south)
 const border = new THREE.Mesh(new THREE.RingGeometry(EDGE + 0.6, EDGE + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#2EF2FF' }));
 border.rotation.x = -Math.PI / 2; border.position.y = 0.06; border.scale.setScalar(Math.SQRT2); scene.add(border);
@@ -442,6 +491,15 @@ let NW_TOTAL = 30, NWX = 0;
   const head = label('❤️ THANK YOU! നിങ്ങളുടെ പേര് ഈ Board-ൽ ഉണ്ട്', { color: '#2B0A05', bg: '#FFD23F', size: 56, scale: 2.6 }); head.position.set(0, 1.6 + 15 + 3.2, 0); g.add(head);
   const cnt = label(`🚀 ${names.length} പേർ · Mars Family`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 1.8 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); g.add(cnt);
   solid(NWX, NWZ, NW_TOTAL / 2 + 1, 1);
+  if (T2) { // 🏙️ TOWN 2 gate (north side of town 2, where the highway arrives) + a sign on the highway
+    const gz = T2Z - EDGE2 - 5, gold = M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.5 });
+    for (const x of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), gold, x, 6.5, gz); solid(x, gz, 1.1, 1.1); }
+    add(new THREE.BoxGeometry(23, 1.8, 1.8), gold, 0, 13, gz);
+    const t = label('🏙️ MARS TOWN 2', { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 3 }); t.position.set(0, 17.5, gz); scene.add(t);
+    const ns = T2H.map((h) => h.n);
+    const t2 = label(`🏡 ${T2H.length} പുതിയ വീടുകൾ · #${Math.min(...ns)} – #${Math.max(...ns)}`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 2 }); t2.position.set(0, 22, gz); scene.add(t2);
+    const sg = label('🏙️ TOWN 2 ⬇ ഈ highway വഴി', { color: '#05202A', bg: '#2EF2FF', size: 48, scale: 2 }); sg.position.set(0, 12, EDGE + 70); scene.add(sg);
+  }
 }
 function stepFireworks(t) {
   for (const F of fireworks) {
@@ -603,14 +661,17 @@ function padMesh(list, size, mat) {
   list.forEach((p, i) => { tmp.position.set(p.x, 0.36, p.z); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); });
   m.count = list.length; m.receiveShadow = true; m.userData.padPlots = list; scene.add(m); pickables.push(m); return m;
 }
-const emptyPlots = PLOTS.filter((p) => !byNum[p.n] && !shopBySlot[p.n]);
+// which house stands on a plot: town 1 plots only up to #maxN when town 2 exists (its numbers continue in town 2)
+const houseAt = (p) => (p.town2 || !T2 || p.n <= maxN ? byNum[p.n] : null);
+const PLOT_OF = {}; PLOTS.forEach((p) => { if (houseAt(p)) PLOT_OF[p.n] = p; });
+const emptyPlots = PLOTS.filter((p) => !houseAt(p) && !shopBySlot[p.n] && !(T2 && !p.town2 && p.n > maxN));
 padMesh(emptyPlots.filter((p) => !p.vip), 13, M('#8E3A1C', { roughness: 1 }));
 padMesh(emptyPlots.filter((p) => p.vip), 28, M('#5a4318', { roughness: 0.6, emissive: '#3a2a00', emissiveIntensity: 0.3 }));   // empty VIP estates: golden ground
 const matSlot = new THREE.MeshBasicMaterial({ color: '#2EF2FF', transparent: true, opacity: 0.25 }), matSlotRing = new THREE.MeshBasicMaterial({ color: '#2EF2FF' });
 const cotList = [];
 for (const p of PLOTS) {
-  const h = byNum[p.n], shop = shopBySlot[p.n];
-  const isFree = !h && !shop && p.n > maxN && p.n <= maxN + FREE;
+  const h = houseAt(p), shop = shopBySlot[p.n];
+  const isFree = !h && !shop && (T2 ? p.town2 && p.n > MAXALL : p.n > maxN && p.n <= maxN + FREE);
   if (!h && !shop && !isFree) continue;
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
   if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 7.2, 7.2); }
@@ -674,7 +735,7 @@ const nearest = (v) => ROADS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v)
 const people = [];
 C.houses.forEach((h, i) => {
   if (i >= 40 && !h.vip) return;   // up to 40 walking astronauts (VIPs + earliest residents) keep phones smooth
-  const p = PLOTS[h.n - 1]; if (!p) return;
+  const p = PLOT_OF[h.n]; if (!p) return;
   const a = astronaut(SUITS[i % SUITS.length], h.vip);
   const name = label('@' + clean(h.user), { color: h.vip ? '#FFD23F' : '#FFFFFF', size: 40, scale: 0.75 }); name.position.y = 4; a.g.add(name);
   const face = dpSprite(h, 1.4, h.vip ? '#FFD23F' : '#2EF2FF'); face.position.y = 5.5; a.g.add(face);
@@ -781,7 +842,7 @@ function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'
 let fly = null, autoSpin = false;
 function flyTo(pos, target, ms = 1200) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms }; }
 function showHouse(h, speak = true) {
-  const p = PLOTS[h.n - 1]; if (!p) return;
+  const p = PLOT_OF[h.n]; if (!p) return;
   if (ply.mode === 'map') {   // fly to the FRONT of the house
     const t = V3(p.x, p.vip ? 8 : 3, p.z), out = V3(Math.sin(p.face), 0, Math.cos(p.face)), d = p.vip ? 38 : 30;
     flyTo(t.clone().add(out.multiplyScalar(d)).add(V3(0, p.vip ? 20 : 22, 0)), t);
@@ -820,7 +881,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (hit.object.userData.cotHouses) { const h = hit.object.userData.cotHouses[hit.instanceId]; if (h) showHouse(h); return; }
   if (hit.object.userData.padPlots) { const p = hit.object.userData.padPlots[hit.instanceId]; if (p) showEmpty(p); return; }
   let o = hit.object; while (o && !o.userData.plot) o = o.parent; if (!o) return;
-  const p = o.userData.plot, h = byNum[p.n]; h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
+  const p = o.userData.plot, h = houseAt(p); h ? showHouse(h) : shopBySlot[p.n] ? window.open(shopBySlot[p.n].link, '_blank') : showEmpty(p);
 });
 document.getElementById('searchForm').onsubmit = (e) => {
   e.preventDefault(); const q = clean(document.getElementById('q').value); if (!q) return;
@@ -830,7 +891,7 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], mall: () => [V3(MX + 70, 30, MZ + 40), V3(MX, 10, MZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const GO = { town2: () => [V3(0, 230, T2Z - EDGE2 - 170), V3(0, 0, T2Z - EDGE2 * 0.3)], names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], mall: () => [V3(MX + 70, 30, MZ + 40), V3(MX, 10, MZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)],
   garage: () => [V3(START.x + 10, 26, START.z - 40), V3(START.x + 10, 0, START.z + 10)] };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
@@ -930,8 +991,8 @@ function stepPlayer(dt, t) {
   const flying = m === 'plane' || m === 'heli', air = flying && ply.y > 9;
   const lim = flying ? LIM : FLAT - 6;   // cars, bikes and walkers stay on the flat land, before the hills
   if (!air && blocked(nx, nz, S.r)) { ply.v *= -0.3; if (Math.abs(ply.v) > 4) toast('💥'); }
-  else if (!flying && (Math.abs(nx) > lim || Math.abs(nz) > lim)) { ply.v *= -0.2; toast('🚧 Mars hills! ഇവിടെ നിന്ന് തിരിച്ചു പോകൂ'); }
-  else { ply.x = Math.max(-lim, Math.min(lim, nx)); ply.z = Math.max(-lim, Math.min(lim, nz)); }
+  else if (!flying && flatD(nx, nz) > -6) { ply.v *= -0.2; toast('🚧 Mars hills! ഇവിടെ നിന്ന് തിരിച്ചു പോകൂ'); }
+  else { ply.x = Math.max(-lim, Math.min(lim, nx)); ply.z = Math.max(-lim, Math.min(lim + (T2 ? T2Z + EDGE2 : 0), nz)); }
   if (flying) ply.y = Math.max(ply.y, groundH(ply.x, ply.z) + 0.3);
   V.g.position.set(ply.x, ply.y, ply.z); V.g.rotation.y = ply.h;
   if (V.wheels) for (const w of V.wheels) w.rotation.x += ply.v * dt / 0.5;
@@ -983,7 +1044,7 @@ renderer.setAnimationLoop(() => {
         const sp = Math.min(160, Math.max(20, camera.position.distanceTo(controls.target) * 0.45)) * dt * (I.boost ? 2.5 : 1);
         const step = dir.multiplyScalar(I.y * sp).add(right.multiplyScalar(I.x * sp)); step.y = up * sp * 0.6;
         const lim = FLAT + 100, nt = controls.target.clone().add(step);
-        if (Math.abs(nt.x) < lim && Math.abs(nt.z) < lim) { camera.position.add(step); controls.target.add(step); camera.position.y = Math.max(camera.position.y, 4); }
+        if (flatD(nt.x, nt.z) < 100) { camera.position.add(step); controls.target.add(step); camera.position.y = Math.max(camera.position.y, 4); }
       }
     }
     if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
