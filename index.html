@@ -77,7 +77,7 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="garage">🚗 Vehicles</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
+    <button data-go="garage">🚗 Vehicles</button><button data-go="mall">🛍️ Mall</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
   </div>
 </header>
 <div id="joy"><div id="knob"></div></div>
@@ -353,6 +353,20 @@ const KX = 0, KZ = -(EDGE + 75);                          // 🏙️ BURJ KHALIF
   add(new THREE.CylinderGeometry(26, 28, 1, 32), M('#c9b89a'), 0, 0.5, 0, T);
   solid(KX, KZ, 14, 14);
   ideaSign('🏙️ MARS KHALIFA', { user: 'nabeel__x___10', dp: true }, KX, 30, KZ + 22, 2.4); }
+const MX = FX, MZ = -30;                                  // 🛍️ MARS MALL (idea @_.bhaaah._, 29 likes, #1)
+{ const G = new THREE.Group(); G.position.set(MX, 0, MZ); scene.add(G);
+  const wall = M('#F4F1E8'), glassM = M('#7fd0ff', { metalness: 0.6, roughness: 0.15, emissive: '#1f6f9a', emissiveIntensity: 0.4 }), stripe = M('#ff3d7f', { emissive: '#ff3d7f', emissiveIntensity: 0.5 });
+  add(new THREE.BoxGeometry(34, 12, 44), wall, 0, 6, 0, G);                       // ground floor
+  add(new THREE.BoxGeometry(28, 9, 38), wall, 0, 16.5, 0, G);                     // upper floor
+  add(new THREE.BoxGeometry(0.4, 10, 40), glassM, 17.1, 6, 0, G, false);          // glass front (faces town)
+  add(new THREE.BoxGeometry(0.4, 7, 34), glassM, 14.1, 16.5, 0, G, false);
+  add(new THREE.BoxGeometry(0.6, 1, 44), stripe, 17.3, 12, 0, G, false);
+  add(new THREE.CylinderGeometry(6, 6, 6, 24, 1, false, 0, Math.PI * 2), glassM, 0, 24, 0, G);   // glass dome
+  add(new THREE.BoxGeometry(6, 0.3, 30), M('#333'), 22, 0.07, 0, G, false);       // drive-in road
+  for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(4, 0.8, 0.2), M('#FFD23F', { emissive: '#FFD23F', emissiveIntensity: 0.6 }), 17.4, 4 + (i % 2) * 2, i * 7, G, false);
+  const l = label('🛍️ MARS MALL', { color: '#FFFFFF', bg: '#ff3d7f', size: 60, scale: 2.2 }); l.position.set(18, 15, 0); G.add(l);
+  solid(MX, MZ, 17.5, 22.5);
+  ideaSign('🛍️ MARS MALL · #1', { user: '_.bhaaah._', dp: true }, MX + 8, 34, MZ, 2.2); }
 // ---------- 🎂 BIRTHDAY BILLBOARD (data: birthdays.js; fireworks on the day) ----------
 const BDX = 0, BDZ = -(EDGE + 32);
 const todayKey = (() => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
@@ -816,7 +830,7 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const GO = { names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], mall: () => [V3(MX + 70, 30, MZ + 40), V3(MX, 10, MZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)],
   garage: () => [V3(START.x + 10, 26, START.z - 40), V3(START.x + 10, 0, START.z + 10)] };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
@@ -1004,7 +1018,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, updateTags, NWZ, NW_TOTAL, NWX };
+    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }
