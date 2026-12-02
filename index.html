@@ -1004,6 +1004,14 @@ function enterExit() {
   else if (PARK[ply.mode]) { if (ply.y > 1.5) { toast('🛬 ആദ്യം താഴെ ഇറങ്ങൂ (land ചെയ്യൂ)'); return; } if (Math.abs(ply.v) > 3) { toast('🛑 ആദ്യം നിർത്തൂ'); return; } setMode('walk'); }
 }
 const fwd = () => V3(Math.sin(ply.h), 0, Math.cos(ply.h));
+// a free street crossing in town k, nearest to (x, z): roads never have houses on them
+function walkSpawn(k, x, z) {
+  const T = TOWNS[k];
+  if (k === 1) return { x: START.x, z: START.z, h: START.h };
+  const near = (list, v) => list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+  const sx = T.cx + near(T.ROADS, x - T.cx), sz = T.cz + near(T.ROADS, z - T.cz);
+  return { x: sx, z: sz, h: Math.atan2(T.cx - sx, T.cz - sz) || 0 };   // face the town square
+}
 
 // ================= UI =================
 document.getElementById('day').textContent = `DAY ${C.day}`;
@@ -1122,8 +1130,13 @@ function setMode(m) {
     if (PARK[was]) {   // step out beside the vehicle
       const rx = Math.cos(ply.h), rz = -Math.sin(ply.h), side = was === 'plane' ? 7 : 3;
       ply.x += rx * side; ply.z += rz * side; if (blocked(ply.x, ply.z, 0.6)) { ply.x -= rx * side * 2; ply.z -= rz * side * 2; }
-    } else if (walkerPose) Object.assign(ply, walkerPose);
-    else { ply.x = START.x; ply.z = START.z; ply.h = START.h; }
+    } else {
+      // start walking in the town the map camera is looking at (not always Town 1)
+      const tx = controls.target.x, tz = controls.target.z, k = townAt(tx, tz);
+      const home = walkerPose || START;
+      if (townAt(home.x, home.z) === k) Object.assign(ply, { x: home.x, z: home.z, h: home.h });
+      else Object.assign(ply, walkSpawn(k, tx, tz));
+    }
     ply.y = 0.3;
   }
   camFollow(1);
