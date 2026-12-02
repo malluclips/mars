@@ -1132,7 +1132,8 @@ function setMode(m) {
       ply.x += rx * side; ply.z += rz * side; if (blocked(ply.x, ply.z, 0.6)) { ply.x -= rx * side * 2; ply.z -= rz * side * 2; }
     } else {
       // start walking in the town the map camera is looking at (not always Town 1)
-      const tx = controls.target.x, tz = controls.target.z, k = townAt(tx, tz);
+      const tg = fly ? fly.t1 : controls.target, tx = tg.x, tz = tg.z, k = townAt(tx, tz);   // still flying? use where the camera is going
+      fly = null;
       const home = walkerPose || START;
       if (townAt(home.x, home.z) === k) Object.assign(ply, { x: home.x, z: home.z, h: home.h });
       else Object.assign(ply, walkSpawn(k, tx, tz));
