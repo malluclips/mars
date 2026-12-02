@@ -30,6 +30,9 @@
   .chips { display:flex; gap:6px; margin-top:8px; overflow-x:auto; scrollbar-width:none; }
   .chips::-webkit-scrollbar { display:none; }
   .chips button { flex:none; padding:6px 11px; font-size:12px; background:var(--card); color:var(--ink); border:1px solid #ffffff33; white-space:nowrap; }
+  #towns { margin-top:6px; }
+  #towns button { border-color:#FFD23F88; }
+  #towns button.on { background:var(--gold); color:#2B0A05; }
   #modes { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:12; display:flex; gap:4px; background:var(--card); padding:5px; border-radius:999px; border:1px solid #ffffff33; max-width:96vw; overflow-x:auto; scrollbar-width:none; }
   #modes::-webkit-scrollbar { display:none; }
   #modes button { width:44px; height:44px; padding:0; font-size:22px; background:transparent; color:var(--ink); flex:none; }
@@ -77,8 +80,9 @@
   <div class="chips" id="chips">
     <button data-go="sky">🌌 Sky</button><button data-go="plaza">📋 Notice Board</button><button data-go="chaya">☕ ചായക്കട</button>
     <button data-go="palace">👑 VIP Palace</button><button data-go="rocket">🚀 Rocket Port</button><button data-go="airport">✈️ Airport</button>
-    <button data-go="garage">🚗 Vehicles</button><button data-go="mall">🛍️ Mall</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button><button data-go="town2">🏙️ Town 2</button>
+    <button data-go="garage">🚗 Vehicles</button><button data-go="mall">🛍️ Mall</button><button data-go="turf">⚽ Turf</button><button data-go="khalifa">🏙️ Khalifa</button><button data-go="bday">🎂 Birthday</button><button data-go="names">❤️ Name Board</button>
   </div>
+  <div class="chips" id="towns"></div>
 </header>
 <div id="joy"><div id="knob"></div></div>
 <div id="act">
@@ -112,9 +116,14 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // ================= town layout: square blocks, straight roads between them =================
 const B = 44, ROAD = 12, BLK = B - ROAD;          // block pitch 44 = 32 m block + 12 m road
 const FREE = 6;                                   // glowing free plots after the last house
-const T2H = C.houses.filter((h) => h.town === 2);              // followers after #212 live in TOWN 2
+// ---- MANY TOWNS: Town 1 = #1-212 (unchanged). Every later town holds PER_TOWN houses in number order.
+// New followers automatically go to the last town; when it is full a new town opens (computed from the house number).
+const T1MAX = 212, PER_TOWN = 200;
+const townOf = (n) => (n <= T1MAX ? 1 : 2 + Math.floor((n - T1MAX - 1) / PER_TOWN));
 const MAXALL = Math.max(0, ...C.houses.map((h) => h.n), ...C.shops.map((s) => s.slot));
-const maxN = Math.max(0, ...C.houses.filter((h) => h.town !== 2).map((h) => h.n), ...C.shops.map((s) => s.slot));   // town 1
+const MULTI = MAXALL > T1MAX;
+const NT = MULTI ? townOf(MAXALL + FREE) : 1;     // number of towns (free plots after the last house may open the next one)
+const maxN = Math.max(0, ...C.houses.filter((h) => h.n <= T1MAX).map((h) => h.n), ...C.shops.filter((s) => s.slot <= T1MAX).map((s) => s.slot));   // town 1
 const RES = { '0,0': 'plaza', '1,0': 'palace', '-1,0': 'rocket' };
 const VIPN = 10;                                  // houses #1-10 are VIP: each gets a whole block (estate) with space around it
 const needNormal = Math.max(0, maxN - VIPN) + FREE + 12;
@@ -127,39 +136,65 @@ for (let i = -H; i <= H; i++) for (let j = -H; j <= H; j++) if (!RES[`${i},${j}`
 blocks.sort((a, b) => (Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1]))) || (Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])));
 const PLOTS = []; let n = 0;
 // VIP estates: the 10 blocks nearest the plaza, one mansion in the middle of each, front facing the plaza
-blocks.slice(0, VIPN).forEach(([i, j]) => { n++; PLOTS.push({ n, x: i * B, z: j * B, vip: true, face: j < 0 ? 0 : j > 0 ? Math.PI : i < 0 ? Math.PI / 2 : -Math.PI / 2 }); });
-for (const [i, j] of blocks.slice(VIPN)) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) { n++; PLOTS.push({ n, x: i * B + ox, z: j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 }); }
-// ================= TOWN 2: south of the main gate, joined by a straight highway; grows with its people =================
-const T2 = T2H.length > 0;
-let N2 = 5; while (N2 * N2 - 1 < Math.ceil((T2H.length + FREE + 8) / 4)) N2 += 2;
-const H2 = (N2 - 1) / 2, EDGE2 = H2 * B + BLK / 2 + ROAD;
-const T2Z = T2 ? EDGE + 160 + EDGE2 : 0;                // centre of town 2 (z)
-const ROADS2 = [-(EDGE2 - ROAD / 2)]; for (let k = -H2; k < H2; k++) ROADS2.push((k + 0.5) * B); ROADS2.push(EDGE2 - ROAD / 2);
-const blocks2 = [];
-if (T2) for (let i = -H2; i <= H2; i++) for (let j = -H2; j <= H2; j++) if (i || j) blocks2.push([i, j]);
-blocks2.sort((a, b) => (Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1]))) || (Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])));
-{ const nums = T2H.map((h) => h.n).sort((a, b) => a - b); for (let k = 1; k <= FREE; k++) nums.push(MAXALL + k);
+blocks.slice(0, VIPN).forEach(([i, j]) => { n++; PLOTS.push({ n, t: 1, x: i * B, z: j * B, lx: i * B, lz: j * B, vip: true, face: j < 0 ? 0 : j > 0 ? Math.PI : i < 0 ? Math.PI / 2 : -Math.PI / 2 }); });
+for (const [i, j] of blocks.slice(VIPN)) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) { n++; PLOTS.push({ n, t: 1, x: i * B + ox, z: j * B + oz, lx: i * B + ox, lz: j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 }); }
+// ================= TOWNS 2..NT: far apart along a highway going south from Town 1's main gate =================
+// junction j sits on the highway at z = j*JS; at each junction one town is to the LEFT (east, +x) and one to the RIGHT (west, -x)
+// when you drive south. Only the town you are in is drawn; the others are not even built until you get near.
+const JS = 1300, BX = 1000;
+const ringSort = (a, b) => (Math.max(Math.abs(a[0]), Math.abs(a[1])) - Math.max(Math.abs(b[0]), Math.abs(b[1]))) || (Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+const TOWNS = [null, { k: 1, cx: 0, cz: 0, EDGE, lo: 1, hi: T1MAX, built: true, g: null, boxes: [], pick: [], tags: [] }];
+for (let k = 2; k <= NT; k++) {
+  const lo = T1MAX + (k - 2) * PER_TOWN + 1, hi = lo + PER_TOWN - 1;
+  const nums = C.houses.filter((h) => h.n >= lo && h.n <= hi).map((h) => h.n);
+  for (let f = 1; f <= FREE; f++) if (MAXALL + f >= lo && MAXALL + f <= hi) nums.push(MAXALL + f);
+  nums.sort((a, b) => a - b);
+  let Nk = 5; while (Nk * Nk - 1 < Math.ceil(nums.length / 4)) Nk += 2;
+  const Hk = (Nk - 1) / 2, Ek = Hk * B + BLK / 2 + ROAD, j = Math.floor((k - 2) / 2) + 1, side = k % 2 === 0 ? 1 : -1;
+  const T = { k, cx: side * BX, cz: j * JS, EDGE: Ek, N: Nk, j, side, lo, hi, nums, built: false, g: null, boxes: [], pick: [], tags: [], plots: [], blocks: [] };
+  T.ROADS = [-(Ek - ROAD / 2)]; for (let q = -Hk; q < Hk; q++) T.ROADS.push((q + 0.5) * B); T.ROADS.push(Ek - ROAD / 2);
+  for (let a = -Hk; a <= Hk; a++) for (let b = -Hk; b <= Hk; b++) if (a || b) T.blocks.push([a, b]);
+  T.blocks.sort(ringSort);
   let q = 0;
-  for (const [i, j] of blocks2) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) if (q < nums.length) PLOTS.push({ n: nums[q++], x: i * B + ox, z: T2Z + j * B + oz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2, town2: true }); }
-// flat land = town 1 + highway + town 2 (hills only outside); <0 inside, >0 outside (metres)
+  for (const [a, b] of T.blocks) for (const [ox, oz] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) if (q < nums.length) {
+    const lx = a * B + ox, lz = b * B + oz, p = { n: nums[q++], t: k, lx, lz, x: T.cx + lx, z: T.cz + lz, face: ox > 0 ? Math.PI / 2 : -Math.PI / 2 };
+    PLOTS.push(p); T.plots.push(p); }
+  T.gx = T.cx - side * (Ek + 5);   // town gate (on the side facing the highway), world x
+  const own = C.houses.filter((h) => h.n >= lo && h.n <= hi); T.count = own.length; T.last = own.length ? Math.max(...own.map((h) => h.n)) : lo;
+  TOWNS.push(T);
+}
+TOWNS[1].count = C.houses.filter((h) => h.n <= T1MAX).length; TOWNS[1].last = maxN;
+const NJ = Math.ceil((NT - 1) / 2), ZEND = NJ * JS;   // number of junctions, end of the highway
+const rectD = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
+// flat land = towns + roads (hills and mountains only outside); <0 inside, >0 outside (metres)
 function flatD(x, z) {
   let d = Math.max(Math.abs(x), Math.abs(z)) - (EDGE + 130);
-  if (T2) d = Math.min(d, Math.max(Math.abs(x) - (EDGE2 + 70), Math.abs(z - T2Z) - (EDGE2 + 70)), Math.max(Math.abs(x) - 40, z < 0 ? 1e9 : z - T2Z));
+  if (!MULTI) return d;
+  d = Math.min(d, rectD(x, z, -40, 40, 0, ZEND + 40));
+  for (let k = 2; k < TOWNS.length; k++) { const T = TOWNS[k];
+    d = Math.min(d, Math.max(Math.abs(x - T.cx), Math.abs(z - T.cz)) - (T.EDGE + 70), rectD(x, z, Math.min(0, T.gx), Math.max(0, T.gx), T.cz - 40, T.cz + 40)); }
   return d;
 }
+// which town are you in? (nearest town centre)
+function townAt(x, z) { let best = 1, bd = Infinity; for (let k = 1; k < TOWNS.length; k++) { const T = TOWNS[k], d = (x - T.cx) ** 2 + (z - T.cz) ** 2; if (d < bd) { bd = d; best = k; } } return best; }
+let CUR = 1;   // the town that is drawn right now
+function onHighway(x, z) { const T = TOWNS[townAt(x, z)]; return MULTI && Math.max(Math.abs(x - T.cx), Math.abs(z - T.cz)) > T.EDGE + (T.k === 1 ? 300 : 110); }
 const RX = EDGE + 50;                              // airport runway (east, outside town)
 const FX = -(EDGE + 50);                           // football ground (west, outside town)
 
 // ================= scene =================
 const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+let PR = Math.min(devicePixelRatio, MOBILE ? 1.25 : 2);   // lower pixel ratio on phones (drops to 1 if the phone is slow)
+renderer.setPixelRatio(PR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !MOBILE;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2a0a06');
-scene.fog = new THREE.Fog('#5a1f10', innerWidth < innerHeight ? 320 : 160, innerWidth < innerHeight ? 800 : 520);
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 1400);
+const world = new THREE.Scene();
+let scene = world;                                 // while building, `scene` points at the group being filled (Town 1 group etc.)
+world.background = new THREE.Color('#2a0a06');
+const FOGFAR = innerWidth < innerHeight ? 800 : 520;
+world.fog = new THREE.Fog('#5a1f10', innerWidth < innerHeight ? 320 : 160, FOGFAR);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, FOGFAR + 60);   // nothing beyond the fog is drawn
 const controls = new MapControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.screenSpacePanning = false; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 420;
 // spectator style: 1 finger / left mouse = move around, 2 fingers / right mouse = turn + zoom
@@ -172,25 +207,33 @@ camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
 
 scene.add(new THREE.HemisphereLight('#ffd9c0', '#5a1a0a', 0.95));
 const sun = new THREE.DirectionalLight('#fff0dd', 1.4); sun.position.set(80, 120, 50); sun.castShadow = !MOBILE;
-sun.shadow.mapSize.set(2048, 2048); const sr = EDGE + 20; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, far: 400 }); scene.add(sun);
+sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048); const sr = EDGE + 20; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, far: 400 }); scene.add(sun, sun.target);
+// sky (stars + moon) travels with the camera, so it is always there but never needs a huge far plane
+const skyG = new THREE.Group(); scene.add(skyG);
 const starGeo = new THREE.BufferGeometry(), sp = [];
-for (let i = 0; i < 1500; i++) { const r = 900, th = rnd(i) * Math.PI * 2, ph = rnd(i + 5) * Math.PI * 0.45; sp.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th)); }
+for (let i = 0; i < 1500; i++) { const r = Math.min(500, FOGFAR - 20), th = rnd(i) * Math.PI * 2, ph = rnd(i + 5) * Math.PI * 0.45; sp.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th)); }
 starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, fog: false })));
-const moon = new THREE.Mesh(new THREE.SphereGeometry(22, 24, 16), new THREE.MeshBasicMaterial({ color: '#E2725B', fog: false })); moon.position.set(-360, 260, -700); scene.add(moon);
+skyG.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, fog: false })));
+const moon = new THREE.Mesh(new THREE.SphereGeometry(12, 20, 12), new THREE.MeshBasicMaterial({ color: '#E2725B', fog: false })); moon.position.set(-200, 145, -390); skyG.add(moon);
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, ...o });
 function add(geo, mat, x, y, z, g = scene, shadow = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) { m.castShadow = true; m.receiveShadow = true; } g.add(m); return m; }
 
-// Mars ground: flat where we live, hills far away
-const GS = Math.max(2000, 2 * (T2Z + EDGE2 + 320));
-const ground = new THREE.PlaneGeometry(GS, GS, 130, 130); ground.rotateX(-Math.PI / 2);
-const gp = ground.attributes.position;
-const FLAT = EDGE + 130;
-function groundH(x, z) { const d = flatD(x, z); return d > 0 ? Math.max(0, (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + d * 0.18) : 0; }
-for (let i = 0; i < gp.count; i++) gp.setY(i, groundH(gp.getX(i), gp.getZ(i)));
-ground.computeVertexNormals();
+// Mars ground: flat where we live, hills outside. ONE tile that follows the camera (re-shaped only when you move 300 m)
+const GS = 2 * (FOGFAR + 360), GSEG = 96;
+const ground = new THREE.PlaneGeometry(GS, GS, GSEG, GSEG); ground.rotateX(-Math.PI / 2);
+const gp = ground.attributes.position, gBase = Float32Array.from({ length: gp.count * 2 }, (_, i) => (i % 2 ? gp.getZ(i >> 1) : gp.getX(i >> 1)));
+function groundH(x, z) { const d = flatD(x, z); return d > 0 ? Math.max(0, (Math.sin(x * 0.03) + Math.cos(z * 0.025)) * 5 + Math.min(d, 600) * 0.18) : 0; }
 const groundMesh = new THREE.Mesh(ground, M('#B9441A', { roughness: 1 })); groundMesh.receiveShadow = true; scene.add(groundMesh);
+let gKey = '';
+function placeGround(x, z) {
+  const sx = Math.round(x / 300) * 300, sz = Math.round(z / 300) * 300, key = sx + ',' + sz; if (key === gKey) return; gKey = key;
+  for (let i = 0; i < gp.count; i++) gp.setY(i, groundH(sx + gBase[i * 2], sz + gBase[i * 2 + 1]));
+  gp.needsUpdate = true; ground.computeVertexNormals(); ground.computeBoundingSphere(); groundMesh.position.set(sx, 0, sz);
+}
+placeGround(0, 0);
+// ---- Town 1 group: everything of Town 1 goes in here (hidden when you are in another town)
+TOWNS[1].g = new THREE.Group(); world.add(TOWNS[1].g); scene = TOWNS[1].g;
 for (let i = 0; i < 60; i++) { const r = 2 + rnd(i) * 7, a = rnd(i + 2) * Math.PI * 2, d = EDGE + 150 + rnd(i + 3) * 300;
   if (flatD(Math.cos(a) * d, Math.sin(a) * d) < 10) continue;
   add(new THREE.DodecahedronGeometry(r, 0), M('#7A2E12', { roughness: 1 }), Math.cos(a) * d, r * 0.3, Math.sin(a) * d); }
@@ -220,33 +263,6 @@ const lampGlow = M('#FFE9A8', { emissive: '#FFD23F', emissiveIntensity: 1.2 }), 
   const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length), o = new THREE.Object3D();
   spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
   scene.add(poles, bulbs); }
-if (T2) { // TOWN 2 ground: asphalt, blocks (2 instanced draws), road lines, lamps + the highway from the main gate
-  const a2 = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, EDGE2 * 2), M('#2f2624', { roughness: 1 })); a2.rotateX(-Math.PI / 2); a2.position.set(0, 0.02, T2Z); a2.receiveShadow = true; scene.add(a2);
-  const o = new THREE.Object3D(), plain = blocks2, im = new THREE.InstancedMesh(blockGeo, blockMat, plain.length);
-  plain.forEach(([i, j], k) => { o.position.set(i * B, 0.15, T2Z + j * B); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.receiveShadow = true; scene.add(im);
-  const pz = new THREE.Mesh(blockGeo, plazaMat); pz.position.set(0, 0.15, T2Z); scene.add(pz);
-  const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#FFD23F'; g.fillRect(0, 0, 34, 8);
-  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(EDGE2 * 2 / 8, 1);
-  const lm = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
-  for (const r of ROADS2) {
-    const a = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, 0.35), lm); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.05, T2Z + r); scene.add(a);
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(EDGE2 * 2, 0.35), lm); b.rotation.x = -Math.PI / 2; b.rotation.z = Math.PI / 2; b.position.set(r, 0.05, T2Z); scene.add(b);
-  }
-  // highway: main gate (z = EDGE) -> town 2 north gate
-  const z0 = EDGE - 1, z1 = T2Z - EDGE2 + 1, L = z1 - z0;
-  const hw = new THREE.Mesh(new THREE.PlaneGeometry(14, L), M('#2f2624', { roughness: 1 })); hw.rotateX(-Math.PI / 2); hw.position.set(0, 0.03, z0 + L / 2); hw.receiveShadow = true; scene.add(hw);
-  const tex2 = tex.clone(); tex2.needsUpdate = true; tex2.repeat.set(L / 8, 1);
-  const hl2 = new THREE.Mesh(new THREE.PlaneGeometry(L, 0.35), new THREE.MeshBasicMaterial({ map: tex2, transparent: true })); hl2.rotation.x = -Math.PI / 2; hl2.rotation.z = Math.PI / 2; hl2.position.set(0, 0.05, z0 + L / 2); scene.add(hl2);
-  for (const sx of [-7.6, 7.6]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(0.4, L), new THREE.MeshBasicMaterial({ color: '#ffffff' })); e.rotation.x = -Math.PI / 2; e.position.set(sx, 0.05, z0 + L / 2); scene.add(e); }
-  const spots = [];
-  for (let a = 0; a < ROADS2.length - 1; a++) for (let b = 0; b < ROADS2.length - 1; b++) spots.push([(ROADS2[a] + ROADS2[a + 1]) / 2 - BLK / 2 - 0.2, T2Z + (ROADS2[b] + ROADS2[b + 1]) / 2 - BLK / 2 - 0.2]);
-  for (let z = z0 + 10; z < z1; z += 24) spots.push([-9, z], [9, z]);
-  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length);
-  spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
-  scene.add(poles, bulbs);
-  const bd = new THREE.Mesh(new THREE.RingGeometry(EDGE2 + 0.6, EDGE2 + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' }));
-  bd.rotation.x = -Math.PI / 2; bd.position.set(0, 0.06, T2Z); bd.scale.setScalar(Math.SQRT2); scene.add(bd);
-}
 // glowing colony border + entrance arch (south)
 const border = new THREE.Mesh(new THREE.RingGeometry(EDGE + 0.6, EDGE + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#2EF2FF' }));
 border.rotation.x = -Math.PI / 2; border.position.y = 0.06; border.scale.setScalar(Math.SQRT2); scene.add(border);
@@ -293,9 +309,10 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
   const l = label('MALLU MARS COLONY 🚀', { color: '#2B0A05', bg: '#FFD23F', size: 56, scale: 1.6 }); l.position.y = 11.6; gate.add(l); }
 
 // ================= colliders (so you can't drive through houses) =================
-const BOXES = [];
+// each town has its own short list; only the list of the town you are in is checked
+let BOXES = TOWNS[1].boxes;
 const solid = (x, z, hw, hd) => BOXES.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd });
-const blocked = (x, z, r) => BOXES.some((b) => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
+const blocked = (x, z, r) => TOWNS[townAt(x, z)].boxes.some((b) => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r);
 
 // ================= landmarks =================
 function boardTexture() {
@@ -307,7 +324,7 @@ function boardTexture() {
   g.textAlign = 'left'; g.font = '700 42px sans-serif';
   list.slice(0, max).forEach((h, i) => { const col = Math.floor(i / per), row = i % per;
     g.fillStyle = h.vip ? '#FFD23F' : '#ffffff'; g.fillText(`${h.n}. @${clean(h.user)}${h.vip ? ' 👑' : ''}`, 90 + col * 500, 260 + row * 58); });
-  if (list.length > max) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.fillText(`+ ${list.length - max} പേർ കൂടി → എല്ലാവരും ❤️ Name Board-ൽ (Gate)`, c.width / 2, 975); }
+  if (list.length > max) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.font = '700 36px sans-serif'; g.fillText(`+ ${list.length - max} പേർ കൂടി → ❤️ Name Board (ഓരോ Town gate-ലും) · 🏘️ ${NT} Towns`, c.width / 2, 975); }
   if (!list.length) { g.textAlign = 'center'; g.fillStyle = '#2EF2FF'; g.font = "800 56px 'Noto Sans Malayalam', sans-serif"; g.fillText('ആദ്യത്തെ താമസക്കാരൻ നിങ്ങളാകാം 👀', c.width / 2, 520); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -467,7 +484,7 @@ const fireworks = [];
 const NWZ = EDGE + 30;
 let NW_TOTAL = 30, NWX = 0;
 {
-  const names = C.houses.map((h) => ({ t: '@' + clean(h.user), vip: h.vip }));
+  const names = C.houses.filter((h) => townOf(h.n) === 1).map((h) => ({ t: '@' + clean(h.user), vip: h.vip }));   // Town 1's names (other towns: board at their own gate)
   const PER = 160, COLS = 8, ROWS = 20, panels = Math.max(1, Math.ceil(names.length / PER)), PW = 30, PH = 15, GAP = 1.5;
   NW_TOTAL = panels * PW + (panels - 1) * GAP;
   NWX = -(NW_TOTAL / 2 + 14);   // beside the main gate (not blocked by the arch)
@@ -489,17 +506,8 @@ let NW_TOTAL = 30, NWX = 0;
   }
   for (const x of [-NW_TOTAL / 2 - 0.8, NW_TOTAL / 2 + 0.8]) add(new THREE.BoxGeometry(1, 20, 1), M('#333'), x, 10, 0, g);
   const head = label('❤️ THANK YOU! നിങ്ങളുടെ പേര് ഈ Board-ൽ ഉണ്ട്', { color: '#2B0A05', bg: '#FFD23F', size: 56, scale: 2.6 }); head.position.set(0, 1.6 + 15 + 3.2, 0); g.add(head);
-  const cnt = label(`🚀 ${names.length} പേർ · Mars Family`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 1.8 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); g.add(cnt);
+  const cnt = label(`🚀 Town 1 · ${names.length} പേർ · Mars Family ${C.houses.length}`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 1.8 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); g.add(cnt);
   solid(NWX, NWZ, NW_TOTAL / 2 + 1, 1);
-  if (T2) { // 🏙️ TOWN 2 gate (north side of town 2, where the highway arrives) + a sign on the highway
-    const gz = T2Z - EDGE2 - 5, gold = M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.5 });
-    for (const x of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), gold, x, 6.5, gz); solid(x, gz, 1.1, 1.1); }
-    add(new THREE.BoxGeometry(23, 1.8, 1.8), gold, 0, 13, gz);
-    const t = label('🏙️ MARS TOWN 2', { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 3 }); t.position.set(0, 17.5, gz); scene.add(t);
-    const ns = T2H.map((h) => h.n);
-    const t2 = label(`🏡 ${T2H.length} പുതിയ വീടുകൾ · #${Math.min(...ns)} – #${Math.max(...ns)}`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 48, scale: 2 }); t2.position.set(0, 22, gz); scene.add(t2);
-    const sg = label('🏙️ TOWN 2 ⬇ ഈ highway വഴി', { color: '#05202A', bg: '#2EF2FF', size: 48, scale: 2 }); sg.position.set(0, 12, EDGE + 70); scene.add(sg);
-  }
 }
 function stepFireworks(t) {
   for (const F of fireworks) {
@@ -518,7 +526,7 @@ const shopBySlot = Object.fromEntries(C.shops.map((s) => [s.slot, s]));
 const matHouse = M('#F4A582'), matVip = M('#FFD23F', { emissive: '#6a4a00', emissiveIntensity: 0.4 });
 const matRoof = M('#7A2E1A'), matRoofVip = M('#B8860B'), doorMat = M('#2B0A05'), winMat = M('#2EF2FF', { emissive: '#0a6a70', emissiveIntensity: 0.6 });
 const boxG = new THREE.BoxGeometry(7, 4, 7), roofG = new THREE.ConeGeometry(5.8, 3, 4), doorG = new THREE.BoxGeometry(1.4, 2.4, 0.1), winG = new THREE.BoxGeometry(1.4, 1.1, 0.1);
-const pickables = [], floaters = [], vipFX = [];
+const pickables = TOWNS[1].pick, floaters = [], vipFX = [];
 // ---------- VIP mansion: 3-floor cream palace, slate roofs, corner towers, column porch, glowing arched windows, fountain, palms ----------
 // built once, merged by material (few draw calls, smooth on phones), then copied onto every VIP plot
 const CREAM = M('#F3E7CF', { roughness: 0.6, emissive: '#fff1d6', emissiveIntensity: 0.22 });
@@ -625,16 +633,16 @@ function buildCottage(wallColor) {
   box(1.8, 0.06, 3.9, COT.path, 1.6, 0.18, 4.55);                         // path to the gate
   for (const x of [-4.2, 4.4]) box(x < 0 ? 4.6 : 4.2, 0.9, 0.35, COT.cwall, x, 0.6, 6.3);   // compound wall + gate
   box(0.35, 0.9, 12.6, COT.cwall, -6.3, 0.6, 0); box(0.35, 0.9, 12.6, COT.cwall, 6.3, 0.6, 0); box(12.6, 0.9, 0.35, COT.cwall, 0, 0.6, -6.3);
-  for (const x of [0.3, 2.9]) { box(0.6, 1.4, 0.6, COT.cwall, x, 0.85, 6.3); add(new THREE.SphereGeometry(0.22, 8, 6), lampGlow, x, 1.7, 6.3, T, false); }
+  for (const x of [0.3, 2.9]) { box(0.6, 1.4, 0.6, COT.cwall, x, 0.85, 6.3); add(new THREE.SphereGeometry(0.22, 6, 4), lampGlow, x, 1.7, 6.3, T, false); }   // low-poly bits: 1000s of homes
   box(8.4, 0.3, 6, COT.stone, 0, 0.3, -1.2);                              // plinth
   box(8, 3.4, 5.6, WALL, 0, 2.15, -1.2);                                  // ground floor
   box(8.1, 0.15, 5.7, COT.wood, 0, 3.8, -1.2);                            // wood band
   box(4, 2.6, 3.6, WALL, -1.4, 5.1, -1.8);                                // upstairs room
   hip(9.8, 1.6, 7.4, 4.6, -1.2);                                          // Kerala tiled hip roof (big overhang)
   hip(5.2, 1.5, 4.8, 7.15, -1.8, -1.4);                                   // upstairs roof
-  add(new THREE.SphereGeometry(0.18, 8, 6), GOLD, -1.4, 8.0, -1.8, T, false);
+  add(new THREE.SphereGeometry(0.18, 5, 4), GOLD, -1.4, 8.0, -1.8, T, false);
   box(3.6, 0.3, 1.8, COT.stone, 1.6, 0.3, 2.5);                           // sit-out (porch)
-  for (const x of [0.1, 3.1]) { const c = add(new THREE.CylinderGeometry(0.14, 0.14, 2.7, 8), COT.wood, x, 1.75, 3.2, T, false); }
+  for (const x of [0.1, 3.1]) { const c = add(new THREE.CylinderGeometry(0.14, 0.14, 2.7, 6, 1, true), COT.wood, x, 1.75, 3.2, T, false); }
   { const pr = box(4.2, 0.15, 2.4, COT.roof, 1.6, 3.25, 2.5); pr.rotation.x = 0.22; }
   box(1.1, 2.1, 0.1, COT.wood, 1.6, 1.4, 1.62);                           // door
   for (const x of [-2.6, -0.8]) { box(1.3, 1.1, 0.1, WARM, x, 2.2, 1.62); box(1.5, 0.12, 0.25, COT.wood, x, 1.6, 1.7); }
@@ -642,8 +650,8 @@ function buildCottage(wallColor) {
   box(1.4, 1.0, 0.1, WARM, -1.4, 5.2, 0.02);
   { const tr = add(new THREE.CylinderGeometry(0.16, 0.24, 5.6, 6), TRUNK, -4.9, 2.9, 4.5, T, false); tr.rotation.z = 0.12;     // coconut tree
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const lf = box(2.8, 0.06, 0.5, LEAF, -5.25 + Math.cos(a) * 1.15, 5.65, 4.5 + Math.sin(a) * 1.15); lf.rotation.y = -a; lf.rotation.z = -0.45; }
-    for (const [x, z] of [[-5.0, 4.3], [-5.3, 4.65]]) add(new THREE.SphereGeometry(0.2, 8, 6), TRUNK, x, 5.4, z, T, false); }
-  [[-3.6, 2.3, COT.pink], [-2.7, 2.4, COT.yellow], [-1.1, 2.3, COT.pink], [4.6, 2.6, COT.yellow], [4.9, 4.2, COT.pink]].forEach(([x, z, m]) => add(new THREE.SphereGeometry(0.45, 10, 8), m, x, 0.55, z, T, false));
+    for (const [x, z] of [[-5.0, 4.3], [-5.3, 4.65]]) add(new THREE.SphereGeometry(0.2, 5, 4), TRUNK, x, 5.4, z, T, false); }
+  [[-3.6, 2.3, COT.pink], [-2.7, 2.4, COT.yellow], [-1.1, 2.3, COT.pink], [4.6, 2.6, COT.yellow], [4.9, 4.2, COT.pink]].forEach(([x, z, m]) => add(new THREE.SphereGeometry(0.45, 7, 5), m, x, 0.55, z, T, false));
   T.updateMatrixWorld(true);
   const buckets = new Map();
   T.traverse((m) => { if (!m.isMesh) return; let gq = m.geometry.clone().applyMatrix4(m.matrixWorld); if (gq.index) gq = gq.toNonIndexed();
@@ -661,17 +669,18 @@ function padMesh(list, size, mat) {
   list.forEach((p, i) => { tmp.position.set(p.x, 0.36, p.z); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); });
   m.count = list.length; m.receiveShadow = true; m.userData.padPlots = list; scene.add(m); pickables.push(m); return m;
 }
-// which house stands on a plot: town 1 plots only up to #maxN when town 2 exists (its numbers continue in town 2)
-const houseAt = (p) => (p.town2 || !T2 || p.n <= maxN ? byNum[p.n] : null);
+// which house stands on a plot: town 1 plots only up to #212 when there are more towns (numbers continue in Town 2, 3, ...)
+const houseAt = (p) => (p.t > 1 || !MULTI || p.n <= maxN ? byNum[p.n] : null);
 const PLOT_OF = {}; PLOTS.forEach((p) => { if (houseAt(p)) PLOT_OF[p.n] = p; });
-const emptyPlots = PLOTS.filter((p) => !houseAt(p) && !shopBySlot[p.n] && !(T2 && !p.town2 && p.n > maxN));
+const emptyPlots = PLOTS.filter((p) => p.t === 1 && !houseAt(p) && !shopBySlot[p.n] && !(MULTI && p.n > maxN));
 padMesh(emptyPlots.filter((p) => !p.vip), 13, M('#8E3A1C', { roughness: 1 }));
 padMesh(emptyPlots.filter((p) => p.vip), 28, M('#5a4318', { roughness: 0.6, emissive: '#3a2a00', emissiveIntensity: 0.3 }));   // empty VIP estates: golden ground
 const matSlot = new THREE.MeshBasicMaterial({ color: '#2EF2FF', transparent: true, opacity: 0.25 }), matSlotRing = new THREE.MeshBasicMaterial({ color: '#2EF2FF' });
 const cotList = [];
 for (const p of PLOTS) {
+  if (p.t !== 1) continue;   // other towns are built only when you get there (buildTown)
   const h = houseAt(p), shop = shopBySlot[p.n];
-  const isFree = !h && !shop && (T2 ? p.town2 && p.n > MAXALL : p.n > maxN && p.n <= maxN + FREE);
+  const isFree = !h && !shop && !MULTI && p.n > maxN && p.n <= maxN + FREE;
   if (!h && !shop && !isFree) continue;
   const g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); g.rotation.y = p.face; g.userData = { plot: p };
   if (h && h.vip) { vipVilla(g, h); solid(p.x, p.z, 7.2, 7.2); }
@@ -685,13 +694,13 @@ for (const p of PLOTS) {
     const rg = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.15, 8, 40), matSlotRing); rg.rotation.x = Math.PI / 2; f.add(rg);
     const plus = p.vip ? label('👑 VIP FREE', { color: '#2B0A05', bg: '#FFD23F', size: 40, scale: 1.3 }) : label('+ FREE', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 1 });
     plus.position.y = 2.4; f.add(plus);
-    g.add(f); floaters.push({ f, n: p.n });
+    g.add(f); floaters.push({ f, n: p.n, t: 1 });
   }
   g.traverse((m) => { if (m.isMesh) pickables.push(m); });
   scene.add(g); p.group = g;
 }
 // ---------- every normal home in a few instanced draws; names + DPs only appear near the camera (smooth on phones) ----------
-const tags = [];
+const tags = TOWNS[1].tags;
 {
   const byVar = {}, o = new THREE.Object3D();
   cotList.forEach((c) => { const k = COT_WALLS[c.h.n % COT_WALLS.length]; (byVar[k] = byVar[k] || []).push(c); });
@@ -704,21 +713,24 @@ const tags = [];
       scene.add(im); pickables.push(im);
     }
   }
-  cotList.forEach((c) => tags.push({ x: c.p.x, z: c.p.z, h: c.h, made: null }));
+  cotList.forEach((c) => tags.push({ x: c.p.x, z: c.p.z, lx: c.p.lx, lz: c.p.lz, h: c.h, made: null }));
 }
-function updateTags() {
+const freeSprite = (s) => { s.material.map?.dispose(); s.material.dispose(); };
+function updateTags() {   // only the current town's names; far ones are freed (saves phone memory)
+  const TT = TOWNS[CUR]; if (!TT.g) return;
   const cx = camera.position.x, cz = camera.position.z, R = MOBILE ? 75 : 100, high = camera.position.y > 150;
-  for (const T of tags) {
-    const near = !high && Math.hypot(T.x - cx, T.z - cz) < R;
+  for (const T of TT.tags) {
+    const d = Math.hypot(T.x - cx, T.z - cz), near = !high && d < R;
     if (near && !T.made) {
-      const g = new THREE.Group(); g.position.set(T.x, 0.3, T.z);
+      const g = new THREE.Group(); g.position.set(T.lx, 0.3, T.lz);
       const l = label('@' + clean(T.h.user), { color: '#FFFFFF', size: 44, scale: 1.2 }); l.position.y = 9.8; g.add(l);
-      const d = dpSprite(T.h, 3, '#2EF2FF'); d.position.y = 12.5; g.add(d); scene.add(g); T.made = g;
+      const dp = dpSprite(T.h, 3, '#2EF2FF'); dp.position.y = 12.5; g.add(dp); TT.g.add(g); T.made = g;
     }
-    if (T.made) T.made.visible = near;
+    if (T.made && !near && (high || d > R * 1.8)) { T.made.children.forEach(freeSprite); T.made.removeFromParent(); T.made = null; }
+    else if (T.made) T.made.visible = near;
   }
 }
-const hl = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.3, 8, 40), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); hl.rotation.x = Math.PI / 2; hl.visible = false; scene.add(hl);
+const hl = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.3, 8, 40), new THREE.MeshBasicMaterial({ color: '#2EF2FF' })); hl.rotation.x = Math.PI / 2; hl.visible = false; world.add(hl);
 
 // ================= astronauts (residents walk the streets) =================
 const SUITS = ['#F4F1E8', '#2EF2FF', '#FF6B6B', '#7CFC9A', '#B39DFF', '#FFA94D'];
@@ -759,6 +771,166 @@ function stepPeople(dt, t) {
     P.g.rotation.y = Math.atan2(dx, dz);
     const sw = Math.sin(t * 9 + P.ph); P.legL.rotation.x = sw * 0.6; P.legR.rotation.x = -sw * 0.6; P.body.position.y = 1.55 + Math.abs(sw) * 0.08;
   }
+}
+
+// ================= BETWEEN THE TOWNS: highway + side roads, lamps, signboards, mountains (always drawn, a handful of draws) =================
+scene = world;
+const SHARED = new Set([blockGeo, blockMat, plazaMat, lampGlow, poleGeo, bulbGeo, poleMat, matSlot, matSlotRing, GOLD, LAWN, HEDGE, TRUNK, LEAF, WARM]);
+const lineTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#FFD23F'; g.fillRect(0, 0, 34, 8);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; })();
+const lineMat = new THREE.MeshBasicMaterial({ map: lineTex, transparent: true }), roadMat = M('#2f2624', { roughness: 1 }), whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+[lineMat, roadMat, whiteMat].forEach((m) => SHARED.add(m));
+// flat strip on the ground from (x0,z0) to (x1,z1) (axis aligned), w wide; with rep the texture repeats every 8 m
+function strip(x0, z0, x1, z1, w, y, rep) {
+  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(L, w);
+  if (rep) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / 8); }
+  g.rotateX(-Math.PI / 2); if (x0 === x1) g.rotateY(Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); return g;
+}
+function signBoard(l1, l2, x, z, rotY, bg = '#1f7a3a') {   // big road sign (flat board facing the drivers)
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const q = c.getContext('2d');
+  q.fillStyle = bg; q.beginPath(); q.roundRect(0, 0, 1024, 384, 36); q.fill(); q.lineWidth = 14; q.strokeStyle = '#ffffff'; q.beginPath(); q.roundRect(14, 14, 996, 356, 28); q.stroke();
+  q.fillStyle = '#ffffff'; q.textAlign = 'center'; q.textBaseline = 'middle';
+  q.font = "800 120px 'Noto Sans Malayalam', sans-serif"; q.fillText(l1, 512, 150, 960);
+  q.font = "700 58px 'Noto Sans Malayalam', sans-serif"; q.fillStyle = '#FFD23F'; q.fillText(l2, 512, 290, 960);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; world.add(g);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 4.9), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(0, 6.4, 0.2); g.add(m);
+  add(new THREE.BoxGeometry(13.4, 5.3, 0.3), M('#333'), 0, 6.4, 0, g, false);
+  for (const px of [-5.2, 5.2]) add(new THREE.BoxGeometry(0.45, 8.8, 0.45), M('#888'), px, 4.4, -0.3, g, false);
+}
+if (MULTI) {
+  const HWY = [[0, EDGE - 1, 0, ZEND + 8]];                                     // the highway south from Town 1's main gate
+  for (const T of TOWNS.slice(2)) HWY.push([0, T.cz, T.gx + T.side * 6, T.cz]);  // side road from the junction to each town gate
+  const roads = new THREE.Mesh(mergeGeometries(HWY.map(([a, b, c, d]) => strip(a, b, c, d, 14, 0.03))), roadMat); roads.receiveShadow = true; world.add(roads);
+  world.add(new THREE.Mesh(mergeGeometries(HWY.map(([a, b, c, d]) => strip(a, b, c, d, 0.35, 0.05, true))), lineMat));
+  const eg = []; for (const [a, b, c, d] of HWY) for (const s of [-7.6, 7.6]) eg.push(a === c ? strip(a + s, b, c + s, d, 0.4, 0.05) : strip(a, b + s, c, d + s, 0.4, 0.05));
+  world.add(new THREE.Mesh(mergeGeometries(eg), whiteMat));
+  // street lamps along every road: 2 instanced draws
+  const spots = [], o = new THREE.Object3D();
+  for (const [a, b, c, d] of HWY) { const L = Math.hypot(c - a, d - b), ux = (c - a) / L, uz = (d - b) / L;
+    for (let s = 24; s < L - 10; s += 45) for (const off of [-9.5, 9.5]) { const x = a + ux * s - uz * off, z = b + uz * s + ux * off;
+      if (a === c && TOWNS.some((T) => T && T.k > 1 && Math.abs(z - T.cz) < 14)) continue; spots.push([x, z]); } }
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length);
+  spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
+  world.add(poles, bulbs);
+  // ⛰️ mountains along the roads (far from the road, 2 instanced draws)
+  const mts = []; let sd = 11;
+  const tryMt = (x, z) => { const r = 45 + rnd(sd++) * 70, h = 70 + rnd(sd++) * 120; if (flatD(x, z) > r * 0.5 + 10) mts.push([x, z, r, h]); };
+  for (let z = EDGE + 200; z <= ZEND + 420; z += 85) for (const s of [-1, 1]) tryMt(s * (120 + rnd(sd++) * 200), z);
+  for (const T of TOWNS.slice(2)) for (let x = 100; x < BX + T.EDGE + 300; x += 85) for (const s of [-1, 1]) tryMt(T.side * x, T.cz + s * (120 + rnd(sd++) * 200));
+  const mg = new THREE.ConeGeometry(1, 1, 7, 1);
+  [M('#8f3415', { roughness: 1, flatShading: true }), M('#6e2a12', { roughness: 1, flatShading: true })].forEach((mat, v) => {
+    const list = mts.filter((_, i) => i % 2 === v), im = new THREE.InstancedMesh(mg, mat, Math.max(1, list.length));
+    list.forEach(([x, z, r, h], i) => { o.position.set(x, h / 2 - 6, z); o.rotation.set(0, rnd(i + v * 7) * 6, 0); o.scale.set(r, h, r); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    im.count = list.length; o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); world.add(im); });
+  // 🪧 signboards: at each junction, LEFT and RIGHT boards for both driving directions
+  const rng = (T) => `#${T.lo} – #${T.last} · ${T.count} വീട്`;
+  for (let j = 1; j <= NJ; j++) {
+    const z = j * JS, Lt = TOWNS[2 * j], Rt = TOWNS[2 * j + 1];   // Lt is east (+x): on your LEFT driving south
+    if (Lt) signBoard(`⬅ TOWN ${Lt.k}`, rng(Lt), 12, z - 45, Math.PI);
+    if (Rt) signBoard(`TOWN ${Rt.k} ➡`, rng(Rt), -12, z - 45, Math.PI);
+    if (j < NJ) { if (Rt) signBoard(`⬅ TOWN ${Rt.k}`, rng(Rt), -12, z + 45, 0); if (Lt) signBoard(`TOWN ${Lt.k} ➡`, rng(Lt), 12, z + 45, 0); }
+    const ahead = label(j < NJ ? `⬇ Town ${2 * j + 2}${NT > 2 * j + 2 ? '–' + NT : ''} നേരെ പോകൂ` : '🚧 അടുത്ത Town ഉടൻ…', { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.8 }); ahead.position.set(0, 13, z - 45); world.add(ahead);
+    const back = label('⬆ TOWN 1 · 🚀 Colony', { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.8 }); back.position.set(0, 13, z + 45); world.add(back);
+  }
+  signBoard('⬇ HIGHWAY', `Town 2 – Town ${NT} · ${C.houses.length - TOWNS[1].count} വീടുകൾ`, -12, EDGE + 70, Math.PI, '#1d4f8a');
+  const endS = label(`🚧 Town ${NT + 1} ഉടൻ വരും…`, { color: '#2B0A05', bg: '#FFD23F', size: 48, scale: 2 }); endS.position.set(0, 9, ZEND + 30); world.add(endS);
+}
+// ---------- build a town (2..NT) only when you get near it; free its memory when you are far away ----------
+function townNameBoard(T, g, gx) {
+  const names = C.houses.filter((h) => townOf(h.n) === T.k).sort((a, b) => a.n - b.n).map((h) => ({ t: '@' + clean(h.user) }));
+  const PER = 160, ROWS = 20, panels = Math.max(1, Math.ceil(names.length / PER)), PW = 30, PH = 15, GAP = 1.5, W = panels * PW + (panels - 1) * GAP;
+  const bx = gx - T.side * (W / 2 + 16), bz = -24;   // beside the side road, just outside the gate
+  const b = new THREE.Group(); b.position.set(bx, 0, bz); g.add(b);   // faces +z = the side road
+  for (let p = 0; p < panels; p++) {
+    const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const q = c.getContext('2d');
+    const gr = q.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#1b0b2e'); gr.addColorStop(1, '#2a0a06'); q.fillStyle = gr; q.fillRect(0, 0, 2048, 1024);
+    q.textBaseline = 'middle'; q.fillStyle = '#ffffff';
+    names.slice(p * PER, (p + 1) * PER).forEach((n, i) => {
+      const x = 34 + Math.floor(i / ROWS) * 252, y = 40 + (i % ROWS) * 48.5;
+      let sz = 34; q.font = `700 ${sz}px sans-serif`; while (q.measureText(n.t).width > 238 && sz > 18) { sz -= 2; q.font = `700 ${sz}px sans-serif`; }
+      q.fillText(n.t, x, y); });
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex }), x = -W / 2 + PW / 2 + p * (PW + GAP);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat); m.position.set(x, 1.6 + PH / 2, 0.35); b.add(m);
+    const mb = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat); mb.position.set(-x, 1.6 + PH / 2, -0.35); mb.rotation.y = Math.PI; b.add(mb);
+    add(new THREE.BoxGeometry(PW + 0.8, PH + 0.8, 0.4), GOLD, x, 1.6 + PH / 2, 0, b, false);
+  }
+  for (const x of [-W / 2 - 0.8, W / 2 + 0.8]) add(new THREE.BoxGeometry(1, 20, 1), poleMat, x, 10, 0, b, false);
+  const head = label(`❤️ THANK YOU! Town ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 56, scale: 2.4 }); head.position.set(0, 1.6 + 15 + 3.2, 0); b.add(head);
+  const cnt = label(`🚀 ${names.length} പേർ · നിങ്ങളുടെ പേര് ഈ Board-ൽ ഉണ്ട്`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); b.add(cnt);
+  T.board = { x: T.cx + bx, z: T.cz + bz }; solid(T.board.x, T.board.z, W / 2 + 1, 1);
+}
+function buildTown(T) {
+  const g = new THREE.Group(); g.position.set(T.cx, 0, T.cz); g.visible = false; world.add(g); T.g = g;
+  const E = T.EDGE, o = new THREE.Object3D(); BOXES = T.boxes;
+  const asp = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E * 2), roadMat); asp.rotation.x = -Math.PI / 2; asp.position.y = 0.02; asp.receiveShadow = true; g.add(asp);
+  const im = new THREE.InstancedMesh(blockGeo, blockMat, T.blocks.length);
+  T.blocks.forEach(([a, b], i) => { o.position.set(a * B, 0.15, b * B); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; g.add(im);
+  const pz = new THREE.Mesh(blockGeo, plazaMat); pz.position.y = 0.15; g.add(pz);
+  const lg = []; for (const r of T.ROADS) lg.push(strip(-E, r, E, r, 0.35, 0.05, true), strip(r, -E, r, E, 0.35, 0.05, true));
+  g.add(new THREE.Mesh(mergeGeometries(lg), lineMat));
+  const spots = []; for (let a = 0; a < T.ROADS.length - 1; a++) for (let b = 0; b < T.ROADS.length - 1; b++) spots.push([(T.ROADS[a] + T.ROADS[a + 1]) / 2 - BLK / 2 - 0.2, (T.ROADS[b] + T.ROADS[b + 1]) / 2 - BLK / 2 - 0.2]);
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length), bulbs = new THREE.InstancedMesh(bulbGeo, lampGlow, spots.length);
+  spots.forEach(([x, z], k) => { o.position.set(x, 3, z); o.updateMatrix(); poles.setMatrixAt(k, o.matrix); o.position.set(x, 6.2, z); o.updateMatrix(); bulbs.setMatrixAt(k, o.matrix); });
+  g.add(poles, bulbs);
+  const bd = new THREE.Mesh(new THREE.RingGeometry(E + 0.6, E + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' })); bd.rotation.x = -Math.PI / 2; bd.position.y = 0.06; bd.scale.setScalar(Math.SQRT2); g.add(bd);
+  // town square: gold monument + town name
+  add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7);
+  const t1 = label(`🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = 18; g.add(t1);
+  const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = 15; g.add(t2);
+  // gate where the side road arrives
+  const gx = T.gx - T.cx;
+  for (const z of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), GOLD, gx, 6.5, z, g, false); solid(T.gx, T.cz + z, 1.1, 1.1); }
+  add(new THREE.BoxGeometry(1.8, 1.8, 23), GOLD, gx, 13, 0, g, false);
+  const gl = label(`🏘️ MARS TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 3 }); gl.position.set(gx, 17.5, 0); g.add(gl);
+  townNameBoard(T, g, gx);
+  // homes: a few instanced draws; free plots float after the last house
+  const byVar = {};
+  for (const p of T.plots) {
+    const h = byNum[p.n];
+    if (h) { const k = COT_WALLS[h.n % COT_WALLS.length]; (byVar[k] = byVar[k] || []).push(p); solid(p.x, p.z, 4.6, 4.6); T.tags.push({ x: p.x, z: p.z, lx: p.lx, lz: p.lz, h, made: null }); }
+    else if (p.n > MAXALL) {
+      const fg = new THREE.Group(); fg.position.set(p.lx, 0.3, p.lz); fg.userData = { plot: p };
+      const f = new THREE.Group(); f.position.y = 1.5;
+      f.add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.15, 32), matSlot));
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.15, 8, 40), matSlotRing); rg.rotation.x = Math.PI / 2; f.add(rg);
+      const plus = label('+ FREE', { color: '#05202A', bg: '#2EF2FF', size: 40, scale: 1 }); plus.position.y = 2.4; f.add(plus);
+      fg.add(f); g.add(fg); floaters.push({ f, n: p.n, t: T.k }); fg.traverse((m) => { if (m.isMesh) T.pick.push(m); });
+    }
+  }
+  for (const k in byVar) {
+    const list = byVar[k]; if (!COTTAGES[k]) COTTAGES[k] = buildCottage(k);
+    for (const part of COTTAGES[k]) {
+      SHARED.add(part.geo); SHARED.add(part.mat);
+      const ci = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+      list.forEach((p, i) => { o.position.set(p.lx, 0.3, p.lz); o.rotation.set(0, p.face, 0); o.updateMatrix(); ci.setMatrixAt(i, o.matrix); });
+      ci.castShadow = ci.receiveShadow = part.shadow; ci.userData.cotHouses = list.map((p) => byNum[p.n]); g.add(ci); T.pick.push(ci);
+    }
+  }
+  BOXES = TOWNS[1].boxes; T.built = true;
+}
+function disposeTown(T) {
+  T.g.traverse((o) => {
+    if (o.isSprite) { freeSprite(o); return; }
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose();
+    if (o.material && !SHARED.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); }
+  });
+  T.g.removeFromParent(); T.g = null; T.built = false; T.board = null; T.boxes.length = 0; T.pick.length = 0; T.tags.length = 0;
+  for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t === T.k) floaters.splice(i, 1);
+}
+const BUILT = []; let started = false;
+function setTown(k) {
+  if (k === CUR) return;
+  const T = TOWNS[k];
+  if (!T.built) { buildTown(T); BUILT.push(k); while (BUILT.length > 2) disposeTown(TOWNS[BUILT.shift()]); }   // keep at most 2 extra towns in memory
+  for (let q = 1; q < TOWNS.length; q++) if (TOWNS[q].g) TOWNS[q].g.visible = q === k;
+  CUR = k;
+  sun.position.set(T.cx + 80, 120, T.cz + 50); sun.target.position.set(T.cx, 0, T.cz); sun.target.updateMatrixWorld();
+  const s2 = T.EDGE + 20; Object.assign(sun.shadow.camera, { left: -s2, right: s2, top: s2, bottom: -s2 }); sun.shadow.camera.updateProjectionMatrix();
+  document.querySelectorAll('#towns button').forEach((b) => b.classList.toggle('on', +b.dataset.town === k));
+  if (started) toast(`🏘️ Town ${k}-ലേക്ക് സ്വാഗതം! · #${T.lo} – #${T.last}`);
 }
 
 // ================= vehicles (all built facing +z) =================
@@ -835,12 +1007,15 @@ const fwd = () => V3(Math.sin(ply.h), 0, Math.cos(ply.h));
 
 // ================= UI =================
 document.getElementById('day').textContent = `DAY ${C.day}`;
-document.getElementById('stats').textContent = `👥 ${C.houses.length} താമസക്കാർ · 🏠 ${PLOTS.length} plots · ✨ ${FREE} free · Updated ${C.updated}`;
+document.getElementById('stats').textContent = `👥 ${C.houses.length} താമസക്കാർ · 🏘️ ${NT} Towns · ✨ ${FREE} free · Updated ${C.updated}`;
 document.getElementById('igLink').href = `https://instagram.com/${C.instagram}`;
 const card = document.getElementById('card'), toastEl = document.getElementById('toast'), hud = document.getElementById('hud'), hint = document.getElementById('hint');
 function toast(msg) { toastEl.textContent = msg; toastEl.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.style.display = 'none', 2600); }
 let fly = null, autoSpin = false;
-function flyTo(pos, target, ms = 1200) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms }; }
+function flyTo(pos, target, ms = 1200) {   // far jumps (another town) fly higher and a bit slower
+  const dist = controls.target.distanceTo(target);
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), ms: Math.max(ms, Math.min(3200, dist * 1.4)), arc: dist > 600 ? Math.min(320, dist * 0.12) : 0 };
+}
 function showHouse(h, speak = true) {
   const p = PLOT_OF[h.n]; if (!p) return;
   if (ply.mode === 'map') {   // fly to the FRONT of the house
@@ -876,7 +1051,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, 
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
-  const hit = ray.intersectObjects(pickables, false)[0]; if (!hit) return;
+  const hit = ray.intersectObjects(TOWNS[CUR].pick, false)[0]; if (!hit) return;
   if (hit.object.userData.person) { showHouse(hit.object.userData.person); return; }
   if (hit.object.userData.cotHouses) { const h = hit.object.userData.cotHouses[hit.instanceId]; if (h) showHouse(h); return; }
   if (hit.object.userData.padPlots) { const p = hit.object.userData.padPlots[hit.instanceId]; if (p) showEmpty(p); return; }
@@ -891,10 +1066,17 @@ document.getElementById('searchForm').onsubmit = (e) => {
   if (h) { setMode('map'); showHouse(h); } else toast('@' + q + ' കണ്ടില്ല 😕 Follow ചെയ്ത് reel-ൽ "MARS" comment ചെയ്യൂ, അടുത്ത update-ൽ വീട് വരും!');
 };
 const view = (x, z, dist, up, ty = 3) => { const t = V3(x, ty, z); return [V3(x, ty + up, z + dist), t]; };
-const GO = { town2: () => [V3(0, 230, T2Z - EDGE2 - 170), V3(0, 0, T2Z - EDGE2 * 0.3)], names: () => [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)], bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], mall: () => [V3(MX + 70, 30, MZ + 40), V3(MX, 10, MZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
+const townView = (T) => (T.k === 1 ? [HOME.pos.clone(), HOME.target.clone()] : [V3(T.cx, (T.EDGE * 1.05 + 40) * PORTRAIT, T.cz + (T.EDGE * 1.25 + 40) * PORTRAIT), V3(T.cx, 0, T.cz + 10)]);
+const GO = { names: () => (CUR > 1 && TOWNS[CUR].board ? [V3(TOWNS[CUR].board.x, 10, TOWNS[CUR].board.z + 46), V3(TOWNS[CUR].board.x, 10, TOWNS[CUR].board.z)] : [V3(NWX, 10, NWZ - 46), V3(NWX, 10, NWZ)]), bday: () => [V3(BDX + 18, 24, BDZ + 48), V3(BDX, 22, BDZ)], turf: () => [V3(TX + 45, 32, TZ + 45), V3(TX, 2, TZ)], mall: () => [V3(MX + 70, 30, MZ + 40), V3(MX, 10, MZ)], khalifa: () => [V3(KX + 70, 60, KZ + 150), V3(KX, 70, KZ)], sky: () => [HOME.pos.clone(), HOME.target.clone()], plaza: () => view(0, -9, 22, 6, 6), chaya: () => view(-8, 8, 20, 8),
   palace: () => view(B, 0, 32, 12), rocket: () => view(-B, 0, 36, 14, 9), airport: () => [V3(RX - 60, 50, 90), V3(RX, 0, 0)],
   garage: () => [V3(START.x + 10, 26, START.z - 40), V3(START.x + 10, 0, START.z + 10)] };
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
+// 🏘️ town picker: one button per town, flies you there
+{ const box = document.getElementById('towns');
+  if (NT > 1) for (let k = 1; k <= NT; k++) { const T = TOWNS[k], b = document.createElement('button'); b.dataset.town = k; b.textContent = `🏘️ Town ${k}`; b.setAttribute('aria-label', `Town ${k}: #${T.lo} – #${T.last}`);
+    if (k === 1) b.classList.add('on');
+    b.onclick = () => { closeCard(); setMode('map'); const [p, t] = townView(T); flyTo(p, t, 1400); }; box.appendChild(b); }
+  else box.remove(); }
 
 // ================= controls: joystick, buttons, keyboard =================
 const joy = document.getElementById('joy'), knob = document.getElementById('knob');
@@ -964,9 +1146,12 @@ function input() {
   return { x, y, up: hold.up || keys.e || keys[' '], down: hold.down || keys.q, boost: hold.boost || keys.shift };
 }
 const LIM = EDGE + 260;
+const WB = MULTI ? { x0: -(BX + 600), x1: BX + 600, z0: -LIM, z1: ZEND + 500 } : { x0: -LIM, x1: LIM, z0: -LIM, z1: LIM };   // flying limits
+let fastK = 1;
 function stepPlayer(dt, t) {
   const m = ply.mode; if (m === 'map') return;
-  const S = SPEC[m], I = input(), V = VEH[m], max = I.boost ? S.boost : S.max;
+  fastK = m !== 'plane' && onHighway(ply.x, ply.z) ? (m === 'walk' ? 3 : 2.5) : 1;   // 🛣️ highway: much faster between towns
+  const S = SPEC[m], I = input(), V = VEH[m], max = (I.boost ? S.boost : S.max) * fastK;
   if (m === 'plane') {
     const onGround = ply.y <= 0.31;
     ply.v = Math.min(max, ply.v + S.acc * dt * (I.boost ? 1.6 : 1)); if (ply.v > max) ply.v -= 20 * dt;
@@ -978,10 +1163,10 @@ function stepPlayer(dt, t) {
     V.prop.rotation.z += ply.v * dt * 2 + 0.3;
   } else {
     // drive / walk / heli: forward = joystick up, steering = joystick sideways
-    if (I.y > 0.05) ply.v = Math.min(max, ply.v + S.acc * I.y * dt * (ply.v < 0 ? 2.5 : 1));
-    else if (I.y < -0.05) ply.v = Math.max(m === 'walk' ? -S.max * 0.6 : -10, ply.v + S.acc * I.y * dt * (ply.v > 0 ? 2.5 : 1));
+    if (I.y > 0.05) ply.v = Math.min(max, ply.v + S.acc * fastK * I.y * dt * (ply.v < 0 ? 2.5 : 1));
+    else if (I.y < -0.05) ply.v = Math.max(m === 'walk' ? -S.max * 0.6 : -10, ply.v + S.acc * fastK * I.y * dt * (ply.v > 0 ? 2.5 : 1));
     else ply.v *= Math.max(0, 1 - (m === 'walk' ? 8 : 1.2) * dt);
-    if (ply.v > max) ply.v = Math.max(max, ply.v - 30 * dt);
+    if (ply.v > max) ply.v = Math.max(max, ply.v - 60 * dt);
     const turnK = m === 'walk' || m === 'heli' ? 1 : Math.max(-1, Math.min(1, ply.v / 8));
     ply.h -= I.x * S.turn * dt * turnK;
     if (m === 'heli') { ply.vy = (I.up ? 12 : 0) - (I.down ? 12 : 0); ply.y = Math.min(160, Math.max(0.3, ply.y + ply.vy * dt));
@@ -989,10 +1174,11 @@ function stepPlayer(dt, t) {
   }
   const f = fwd(), nx = ply.x + f.x * ply.v * dt, nz = ply.z + f.z * ply.v * dt;
   const flying = m === 'plane' || m === 'heli', air = flying && ply.y > 9;
-  const lim = flying ? LIM : FLAT - 6;   // cars, bikes and walkers stay on the flat land, before the hills
+  // cars, bikes and walkers stay on the flat land (towns + roads), before the hills
   if (!air && blocked(nx, nz, S.r)) { ply.v *= -0.3; if (Math.abs(ply.v) > 4) toast('💥'); }
   else if (!flying && flatD(nx, nz) > -6) { ply.v *= -0.2; toast('🚧 Mars hills! ഇവിടെ നിന്ന് തിരിച്ചു പോകൂ'); }
-  else { ply.x = Math.max(-lim, Math.min(lim, nx)); ply.z = Math.max(-lim, Math.min(lim + (T2 ? T2Z + EDGE2 : 0), nz)); }
+  else if (flying) { ply.x = Math.max(WB.x0, Math.min(WB.x1, nx)); ply.z = Math.max(WB.z0, Math.min(WB.z1, nz)); }
+  else { ply.x = nx; ply.z = nz; }
   if (flying) ply.y = Math.max(ply.y, groundH(ply.x, ply.z) + 0.3);
   V.g.position.set(ply.x, ply.y, ply.z); V.g.rotation.y = ply.h;
   if (V.wheels) for (const w of V.wheels) w.rotation.x += ply.v * dt / 0.5;
@@ -1000,7 +1186,7 @@ function stepPlayer(dt, t) {
   if (m === 'rover') V.g.position.y = ply.y + Math.abs(Math.sin(t * 6)) * 0.08 * Math.min(1, Math.abs(ply.v) / 5);
   if (m === 'walk') { const sw = Math.sin(t * (6 + Math.abs(ply.v))) * Math.min(1, Math.abs(ply.v) / 2); V.legL.rotation.x = sw * 0.6; V.legR.rotation.x = -sw * 0.6; }
   const kmh = Math.round(Math.abs(ply.v) * 3.6);
-  hud.innerHTML = m === 'walk' ? `${kmh} <small>km/h</small>` : (m === 'plane' || m === 'heli') ? `${kmh} km/h<small>ഉയരം ${Math.round(ply.y)} m</small>` : `${kmh} <small>km/h</small>`;
+  hud.innerHTML = fastK > 1 ? `${kmh} <small>km/h · 🛣️ Highway · Town ${townAt(ply.x, ply.z)}</small>` : m === 'walk' ? `${kmh} <small>km/h</small>` : (m === 'plane' || m === 'heli') ? `${kmh} km/h<small>ഉയരം ${Math.round(ply.y)} m</small>` : `${kmh} <small>km/h</small>`;
 }
 // drag the screen = look around, pinch / mouse wheel = zoom (in walk + vehicle modes)
 const look = { yaw: 0, pitch: 0, zoom: 1, drag: false }, touches = new Map();
@@ -1029,11 +1215,19 @@ function camFollow(k) {
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ================= loop =================
-const clock = new THREE.Clock(); let lastT = 0, frameNo = 0;
+const clock = new THREE.Clock(); let lastT = 0, frameNo = 0, fpsN = 0, fpsT0 = 0;
+window.MARS_FPS = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
-  stepPeople(dt, t); stepPlayer(dt, t); if (fireworks.length) stepFireworks(t); updateEnterBtn();
-  if ((frameNo = (frameNo + 1) % 15) === 0) updateTags();
+  if (CUR === 1) { stepPeople(dt, t); if (fireworks.length) stepFireworks(t); }
+  stepPlayer(dt, t); updateEnterBtn();
+  if (frameNo % 10 === 0) {   // which town are we in? draw only that one
+    const f = ply.mode !== 'map' ? ply : fly ? fly.t1 : controls.target;
+    setTown(townAt(f.x, f.z)); placeGround(camera.position.x, camera.position.z);
+  }
+  if ((frameNo = (frameNo + 1) % 30) % 15 === 0) updateTags();
+  fpsN++; if (t - fpsT0 > 2) { window.MARS_FPS = Math.round(fpsN / (t - fpsT0)); if (MOBILE && window.MARS_FPS < 35 && PR > 1) { PR = 1; renderer.setPixelRatio(1); } fpsN = 0; fpsT0 = t; }
+  skyG.position.copy(camera.position);
   if (ply.mode === 'map') {
     { // spectator fly: joystick / WASD / arrows move the camera over the ground, Q/E down/up
       const I = input(), up = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
@@ -1043,12 +1237,12 @@ renderer.setAnimationLoop(() => {
         const right = new THREE.Vector3().crossVectors(dir, V3(0, 1, 0)).normalize();
         const sp = Math.min(160, Math.max(20, camera.position.distanceTo(controls.target) * 0.45)) * dt * (I.boost ? 2.5 : 1);
         const step = dir.multiplyScalar(I.y * sp).add(right.multiplyScalar(I.x * sp)); step.y = up * sp * 0.6;
-        const lim = FLAT + 100, nt = controls.target.clone().add(step);
+        const nt = controls.target.clone().add(step);
         if (flatD(nt.x, nt.z) < 100) { camera.position.add(step); controls.target.add(step); camera.position.y = Math.max(camera.position.y, 4); }
       }
     }
     if (fly) { const u = Math.min(1, (performance.now() - fly.start) / fly.ms), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-      camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (u >= 1) fly = null; }
+      camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.arc) camera.position.y += Math.sin(Math.PI * e) * fly.arc; if (u >= 1) fly = null; }
     if (autoSpin) { const v = camera.position.clone().sub(controls.target); v.applyAxisAngle(V3(0, 1, 0), 0.003); camera.position.copy(controls.target).add(v); }
     controls.update();
   } else {
@@ -1061,14 +1255,16 @@ renderer.setAnimationLoop(() => {
     v.crown.position.y = v.base + Math.sin(t * 2 + v.ph) * 0.5; v.beam.material.opacity = 0.14 + 0.06 * Math.sin(t * 3 + v.ph); v.beam.rotation.y = t * 0.3;
   }
   for (const s of floaters) { s.f.position.y = 1.5 + Math.sin(t * 2 + s.n) * 0.5; s.f.rotation.y = t * 0.6; }
-  renderer.render(scene, camera);
+  renderer.render(world, camera);
 });
+started = true;
+if (/[?&]debug/.test(location.search)) window.MARS_DEBUG = { TOWNS, ply, setMode, camera, controls, renderer, get CUR() { return CUR; }, townAt, flyTo, townView, PLOT_OF, byUser };
 document.getElementById('loading').remove();
 const qs = new URLSearchParams(location.search), qh = parseInt(qs.get('h'), 10);
 ply.mode = ''; placeParked(); setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
 if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
 // ---------- visit counter (free hits.sh badge; counts page opens on the public site only) ----------
-if (location.hostname === 'malluclips.github.io' && !qs.has('film')) {
+if (location.hostname === 'malluclips.github.io' && !qs.has('film') && !/test/.test(location.pathname)) {
   const img = new Image(); img.alt = ''; img.height = 20; img.style.cssText = 'vertical-align:middle;margin-top:4px;border-radius:4px';
   img.src = 'https://hits.sh/malluclips.github.io/mars.svg?label=%F0%9F%91%80%20visits&color=ffd23f&labelColor=2b0a05';
   document.getElementById('visits').appendChild(img);
@@ -1079,7 +1275,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, updateTags, NWZ, NW_TOTAL, NWX };
+    window.MARS = { THREE, scene: world, TOWNS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }
