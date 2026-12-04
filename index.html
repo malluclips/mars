@@ -1328,7 +1328,7 @@ window.MARS_FPS = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
   if (CUR === 1) { stepPeople(dt, t); if (fireworks.length) stepFireworks(t); }
-  stepPlayer(dt, t); updateEnterBtn();
+  stepPlayer(dt, t); updateEnterBtn(); if (window.LIVE) window.LIVE.step(dt, t);
   if (frameNo % 10 === 0) {   // which town are we in? draw only that one
     const f = ply.mode !== 'map' ? ply : fly ? fly.t1 : controls.target;
     setTown(townAt(f.x, f.z)); placeGround(camera.position.x, camera.position.z);
@@ -1371,6 +1371,11 @@ document.getElementById('loading').remove();
 const qs = new URLSearchParams(location.search), qh = parseInt(qs.get('h'), 10);
 ply.mode = ''; placeParked(); setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'map');
 if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
+// ---------- 🟢 LIVE multiplayer (see live.js); ?nolive turns it off ----------
+if (!qs.has('film') && !qs.has('nolive')) {
+  window.MARS_LIVE_API = { THREE, world, ply, VEH, astronaut, label, clean, toast, townAt, byUser, MOBILE, camera, get CUR() { return CUR; } };
+  import('./live.js').catch((e) => console.warn('LIVE off', e));
+}
 // ---------- visit counter (free hits.sh badge; counts page opens on the public site only) ----------
 if (location.hostname === 'malluclips.github.io' && !qs.has('film') && !/test/.test(location.pathname)) {
   const img = new Image(); img.alt = ''; img.height = 20; img.style.cssText = 'vertical-align:middle;margin-top:4px;border-radius:4px';
