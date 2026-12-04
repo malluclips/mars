@@ -68,6 +68,7 @@ const inviteBox = el('div', { id: 'inviteBox', innerHTML: '<div class="livePanel
 const nameBox = el('div', { id: 'nameBox' });
 nameBox.innerHTML = `<form class="livePanel"><h3>🟢 LIVE MARS</h3><p>നിങ്ങളുടെ പേര് മറ്റുള്ളവർ കാണും.<br>Instagram username അടിക്കൂ (വീട് ഉണ്ടെങ്കിൽ 🏠 കാണിക്കും)</p>
   <input id="liveName" maxlength="30" placeholder="@username" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row" id="charRow"><button type="button" data-c="m">👦 Boy</button><button type="button" data-c="f">👧 Girl</button></div>
   <div class="row"><button type="button" class="close" id="liveGuest">Guest</button><button class="go">✅ OK</button></div></form>`;
 document.body.append(badge, btns, chatLog, chatBar, peopleBox, inviteBox, nameBox);
 const $ = (id) => document.getElementById(id);
@@ -76,10 +77,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // ---------- my name ----------
 const cleanName = (s) => clean(String(s || '')).replace(/[^a-z0-9._]/g, '').slice(0, 30);
 let myName = localStorage.getItem('marsLiveName');
+let myChar = localStorage.getItem('marsChar') === 'f' ? 'f' : 'm';
+const showChar = () => { if (VEH.walk.hair) VEH.walk.hair.visible = myChar === 'f'; nameBox.querySelectorAll('#charRow button').forEach((b) => { b.className = b.dataset.c === myChar ? 'go' : 'close'; }); };
 let asked = myName !== null;
 function askName() {
   asked = true; nameBox.classList.add('show');
   const inp = $('liveName'); inp.value = myName || ''; setTimeout(() => inp.focus(), 50);
+  nameBox.querySelectorAll('#charRow button').forEach((b) => b.onclick = () => { myChar = b.dataset.c; localStorage.setItem('marsChar', myChar); showChar(); });
+  showChar();
   nameBox.querySelector('form').onsubmit = (e) => { e.preventDefault(); setName(cleanName(inp.value)); };
   $('liveGuest').onclick = () => setName('');
 }
@@ -157,7 +162,7 @@ const pub = (t, o) => { if (connected) client.publish(t, JSON.stringify(o), { qo
 // ---------- my state ----------
 let lastSend = 0, lastAll = 0, lastKey = '';
 const r1 = (v) => Math.round(v * 10) / 10;
-function myState() { const s = { i: ID, n: myName || '', m: ply.mode, x: r1(ply.x), y: r1(ply.y), z: r1(ply.z), h: Math.round(ply.h * 100) / 100 }; if (ride) { s.m = 'ride'; s.r = ride.r; s.s = ride.s; } return s; }
+function myState() { const s = { i: ID, n: myName || '', c: myChar, m: ply.mode, x: r1(ply.x), y: r1(ply.y), z: r1(ply.z), h: Math.round(ply.h * 100) / 100 }; if (ride) { s.m = 'ride'; s.r = ride.r; s.s = ride.s; } return s; }
 function send(force) {
   if (!connected || !curTopic) return;
   const t = performance.now(), s = myState(), key = `${s.m}${s.x}${s.y}${s.z}${s.h}${s.n}`;
@@ -257,8 +262,8 @@ function renderPeople() {
       <div class="row"><button class="share" id="pGChat">💬 Group chat</button><button class="close" id="pGLeave">🚪 Leave</button></div>` : ''}
     <div class="sec">🟢 ONLINE</div>${rows.map(row).join('') || '<p>ഇപ്പോൾ ഈ town-ൽ വേറെ ആരുമില്ല 😕<br>കൂട്ടുകാർക്ക് link അയക്കൂ!</p>'}
     <p style="margin-top:10px;font-size:11px">ℹ️ Admin-ന് എല്ലാ chat-ഉം കാണാം. മോശം chat ചെയ്താൽ admin mute ചെയ്യും.</p>
-    <div class="row"><button class="close" id="pClose">✕ Close</button></div>`;
-  $('pClose').onclick = () => peopleBox.classList.remove('show');
+    <div class="row"><button class="close" id="pMe">✏️ എന്റെ പേര് / 👦👧</button><button class="close" id="pClose">✕ Close</button></div>`;
+  $('pClose').onclick = () => peopleBox.classList.remove('show'); $('pMe').onclick = () => { peopleBox.classList.remove('show'); askName(); };
   if (group) { $('pGChat').onclick = () => { peopleBox.classList.remove('show'); setTarget({ k: 'g' }); openChat(); }; $('pGLeave').onclick = () => leaveGroup(); }
   $('peopleIn').querySelectorAll('button[data-a]').forEach((b) => b.onclick = () => {
     const p = others.get(b.dataset.id); if (!p) return; const nm = shownName(p.n, p.id);
@@ -275,7 +280,7 @@ const others = new Map();       // id -> player
 const everyone = new Map();     // id -> last seen (all towns), for the online counter
 function makeAvatar(p) {
   const g = new THREE.Group();
-  const a = astronaut('#7CFC9A'); g.add(a.g); p.walker = a;
+  const a = astronaut(p.c === 'f' ? '#FF8FC7' : '#7CFC9A', false, p.c === 'f'); g.add(a.g); p.walker = a;
   const home = p.n && byUser[p.n];
   const tag = label(shownName(p.n, p.id) + (home ? ` 🏠#${home.n}` : ''), { color: home ? '#FFD23F' : '#7CFC9A', size: 40, scale: 0.8 });
   tag.position.y = 4.2; g.add(tag); p.tag = tag;
@@ -321,8 +326,9 @@ function onMsg(topic, buf) {
   let p = others.get(d.i);
   if (!p) { p = { id: d.i, n, seen: 0 }; others.set(d.i, p); $('pplDot').textContent = '+'; $('pplDot').style.display = 'block'; }
   p.seen = performance.now();
-  if (p.g && n !== p.n) { drop(d.i); p = { id: d.i, n, seen: performance.now() }; others.set(d.i, p); }
-  p.n = n;
+  const ch = d.c === 'f' ? 'f' : 'm';
+  if (p.g && (n !== p.n || ch !== p.c)) { drop(d.i); p = { id: d.i, n, seen: performance.now() }; others.set(d.i, p); }
+  p.n = n; p.c = ch;
   if (d.m === 'map' || !Number.isFinite(d.x)) { p.mode = 'map'; if (p.g) p.g.visible = false; renderPeople(); return; }
   const fresh = !p.mode || p.mode === 'map';
   if (d.m === 'ride') { p.mode = 'ride'; p.ride = { r: String(d.r || '').slice(0, 12), s: Math.max(0, Math.min(3, d.s | 0)) }; if (!p.g) makeAvatar(p); if (fresh) renderPeople(); return; }
@@ -438,4 +444,5 @@ addEventListener('pagehide', () => { if (curTopic) pub(curTopic, { i: ID, bye: 1
 document.addEventListener('visibilitychange', () => { if (document.hidden && curTopic) pub(curTopic, { i: ID, bye: 1 }); else send(true); });
 window.LIVE = { step, askName, openChat, openPeople, get online() { return everyone.size + 1; }, get here() { return others.size; }, get connected() { return connected; }, _dbg: { others, get group() { return group; }, setTarget, chatBar } };
 sys('🟢 LIVE chat: 💬 town · 🤫 whisper · 👥 group (max 3) · ⏳ 2 sec-ൽ ഒരു message');
+showChar();
 connect();

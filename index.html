@@ -783,14 +783,23 @@ const visorM = M('#0b2a33', { metalness: 0.8, roughness: 0.15, emissive: '#0a6a7
 const capG = new THREE.CapsuleGeometry(0.55, 0.9, 4, 10), headG = new THREE.SphereGeometry(0.6, 14, 10), visorG = new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI), legG = new THREE.BoxGeometry(0.32, 0.8, 0.32), packG = new THREE.BoxGeometry(0.8, 0.9, 0.35), packM = M('#cccccc');
 const limbLegG = new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), limbArmG = new THREE.CapsuleGeometry(0.16, 0.6, 3, 8), gloveG = new THREE.SphereGeometry(0.2, 8, 6);
 function limb(geo, mat, x, y, len, parent) { const p = new THREE.Group(); p.position.set(x, y, 0); const m = new THREE.Mesh(geo, mat); m.position.y = -len; p.add(m); parent.add(p); return p; }
-function astronaut(color, vip) {   // body parts hang on pivots (hips, shoulders) so they swing like a real walk
+const braidG = new THREE.SphereGeometry(1, 10, 8), braidM = M('#1b0f0a', { roughness: 0.9 }), jasmineM = M('#FFFFFF', { emissive: '#ffffff', emissiveIntensity: 0.15 }), tieM = M('#ff3d7f');
+function hairOf(torso) {   // 👧 Kerala-style long braid with mullappoo (jasmine), hidden unless the character is a girl
+  const h = new THREE.Group(); h.visible = false; torso.add(h);
+  [[2.62, -0.58, 0.2], [2.38, -0.8, 0.19], [2.14, -0.86, 0.17], [1.9, -0.87, 0.155], [1.67, -0.86, 0.14], [1.46, -0.84, 0.12]].forEach(([y, z, r]) => { const s = new THREE.Mesh(braidG, braidM); s.position.set(0, y, z); s.scale.setScalar(r); h.add(s); });
+  const tie = new THREE.Mesh(braidG, tieM); tie.position.set(0, 1.33, -0.83); tie.scale.set(0.13, 0.07, 0.13); h.add(tie);
+  for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3, j = new THREE.Mesh(braidG, jasmineM); j.position.set(Math.sin(a) * 0.36, 2.64 - Math.abs(Math.sin(a)) * 0.12, -0.45 - Math.cos(a) * 0.16); j.scale.setScalar(0.075); h.add(j); }
+  return h;
+}
+function astronaut(color, vip, girl) {   // body parts hang on pivots (hips, shoulders) so they swing like a real walk
   const suit = M(vip ? '#FFD23F' : color, vip ? { metalness: 0.3, roughness: 0.4 } : {});
   const g = new THREE.Group(), torso = new THREE.Group(), sh = !MOBILE; g.add(torso);
   const body = add(capG, suit, 0, 1.55, 0, torso, sh); add(headG, suit, 0, 2.75, 0, torso, sh); add(visorG, visorM, 0, 2.78, 0.28, torso, false); add(packG, packM, 0, 1.7, -0.6, torso, false);
   const legL = limb(limbLegG, suit, -0.26, 0.92, 0.45, g), legR = limb(limbLegG, suit, 0.26, 0.92, 0.45, g);
   const armL = limb(limbArmG, suit, -0.7, 2.05, 0.42, torso), armR = limb(limbArmG, suit, 0.7, 2.05, 0.42, torso);
   for (const a of [armL, armR]) { const h = new THREE.Mesh(gloveG, packM); h.position.y = -0.85; a.add(h); }
-  return { g, body, torso, legL, legR, armL, armR };
+  const hair = hairOf(torso); hair.visible = !!girl;
+  return { g, body, torso, legL, legR, armL, armR, hair };
 }
 // one walk cycle = 2 steps. ph advances with the distance walked (no foot sliding); amt 0 = standing, 1 = full walk
 function animWalk(a, ph, amt) {
