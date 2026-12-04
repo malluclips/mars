@@ -168,6 +168,10 @@ for (let k = 2; k <= NT; k++) {
   TOWNS.push(T);
 }
 TOWNS[1].count = C.houses.filter((h) => h.n <= T1MAX).length; TOWNS[1].last = maxN;
+// ✍️ town names chosen by followers (most-liked comment on the Mars reel wins). by = Instagram username, dp = show their DP
+const TOWN_NAMES = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, dp: false, day: 6 } };
+const tName = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name : `Town ${k}`);
+const TNAME = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name.toUpperCase() : `TOWN ${k}`);
 const NJ = Math.ceil((NT - 1) / 2), ZEND = NJ * JS;   // number of junctions, end of the highway
 const rectD = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
 // flat land = towns + roads (hills and mountains only outside); <0 inside, >0 outside (metres)
@@ -867,9 +871,9 @@ if (MULTI) {
   const rng = (T) => `#${T.lo} – #${T.last} · ${T.count} വീട്`;
   for (let j = 1; j <= NJ; j++) {
     const z = j * JS, Lt = TOWNS[2 * j], Rt = TOWNS[2 * j + 1];   // Lt is east (+x): on your LEFT driving south
-    if (Lt) signBoard(`⬅ TOWN ${Lt.k}`, rng(Lt), 12, z - 45, Math.PI);
-    if (Rt) signBoard(`TOWN ${Rt.k} ➡`, rng(Rt), -12, z - 45, Math.PI);
-    if (j < NJ) { if (Rt) signBoard(`⬅ TOWN ${Rt.k}`, rng(Rt), -12, z + 45, 0); if (Lt) signBoard(`TOWN ${Lt.k} ➡`, rng(Lt), 12, z + 45, 0); }
+    if (Lt) signBoard(`⬅ ${TNAME(Lt.k)}`, rng(Lt), 12, z - 45, Math.PI);
+    if (Rt) signBoard(`${TNAME(Rt.k)} ➡`, rng(Rt), -12, z - 45, Math.PI);
+    if (j < NJ) { if (Rt) signBoard(`⬅ ${TNAME(Rt.k)}`, rng(Rt), -12, z + 45, 0); if (Lt) signBoard(`${TNAME(Lt.k)} ➡`, rng(Lt), 12, z + 45, 0); }
     const ahead = label(j < NJ ? `⬇ Town ${2 * j + 2}${NT > 2 * j + 2 ? '–' + NT : ''} നേരെ പോകൂ` : '🚧 അടുത്ത Town ഉടൻ…', { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.8 }); ahead.position.set(0, 13, z - 45); world.add(ahead);
     const back = label('⬆ TOWN 1 · 🚀 Colony', { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.8 }); back.position.set(0, 13, z + 45); world.add(back);
   }
@@ -916,14 +920,27 @@ function buildTown(T) {
   g.add(poles, bulbs);
   const bd = new THREE.Mesh(new THREE.RingGeometry(E + 0.6, E + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' })); bd.rotation.x = -Math.PI / 2; bd.position.y = 0.06; bd.scale.setScalar(Math.SQRT2); g.add(bd);
   // town square: gold monument + town name
-  add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7);
-  const t1 = label(`🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = 18; g.add(t1);
-  const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = 15; g.add(t2);
+  const TN = TOWN_NAMES[T.k], taj = TN && /taj/i.test(TN.name);
+  if (taj) {   // 🕌 a small Taj Mahal in the town square (Town 2 was named "Taj Mahal" by a follower)
+    const W1 = M('#FBF8F2', { roughness: 0.5 }), W2 = M('#EDE6D8', { roughness: 0.6 });
+    add(new THREE.BoxGeometry(17, 1, 17), W2, 0, 0.5, 0, g); add(new THREE.BoxGeometry(10, 8, 10), W1, 0, 5, 0, g);
+    add(new THREE.BoxGeometry(3.2, 5.4, 0.3), M('#c9b98f'), 0, 3.9, 5.05, g, false); add(new THREE.BoxGeometry(3.2, 5.4, 0.3), M('#c9b98f'), 0, 3.9, -5.05, g, false);
+    add(new THREE.CylinderGeometry(3.3, 3.3, 1.6, 24), W1, 0, 9.8, 0, g);
+    const dm = add(new THREE.SphereGeometry(3.9, 28, 18), W1, 0, 12.2, 0, g); dm.scale.y = 1.25;
+    add(new THREE.ConeGeometry(0.5, 3.2, 12), GOLD, 0, 18.4, 0, g, false);
+    for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]]) { add(new THREE.CylinderGeometry(0.9, 0.9, 1.2, 12), W1, x, 9.6, z, g); add(new THREE.SphereGeometry(1.1, 14, 10), W1, x, 10.6, z, g); }
+    for (const [x, z] of [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6], [7.6, 7.6]]) { add(new THREE.CylinderGeometry(0.45, 0.6, 13, 12), W1, x, 7.5, z, g); add(new THREE.SphereGeometry(0.75, 12, 8), W1, x, 14.4, z, g); }
+    solid(T.cx, T.cz, 8.6, 8.6);
+  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
+  const ty = taj ? 26 : 18;
+  const t1 = label(TN ? `🕌 ${TNAME(T.k)} · Town ${T.k}` : `🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = ty; g.add(t1);
+  const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = ty - 3; g.add(t2);
+  if (TN) { const cr = label(`✍️ പേരിട്ടത്: @${TN.by} · ❤️ ${TN.likes} likes`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); cr.position.y = ty - 5.6; g.add(cr); }
   // gate where the side road arrives
   const gx = T.gx - T.cx;
   for (const z of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), GOLD, gx, 6.5, z, g, false); solid(T.gx, T.cz + z, 1.1, 1.1); }
   add(new THREE.BoxGeometry(1.8, 1.8, 23), GOLD, gx, 13, 0, g, false);
-  const gl = label(`🏘️ MARS TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 3 }); gl.position.set(gx, 17.5, 0); g.add(gl);
+  const gl = label(TN ? `🏘️ ${TNAME(T.k)} · TOWN ${T.k}` : `🏘️ MARS TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 3 }); gl.position.set(gx, 17.5, 0); g.add(gl);
   townNameBoard(T, g, gx);
   // 🚁 helipad + 🅿️ parking sign outside the gate (the car, bike and helicopter park here)
   SHARED.add(HELI_MAT);
@@ -1152,7 +1169,7 @@ const GO = { names: () => (CUR > 1 && TOWNS[CUR].board ? [V3(TOWNS[CUR].board.x,
 document.querySelectorAll('#chips button').forEach((b) => b.onclick = () => { closeCard(); setMode('map'); const [p, t] = GO[b.dataset.go](); flyTo(p, t, 1400); });
 // 🏘️ town picker: one button per town, flies you there
 { const box = document.getElementById('towns');
-  if (NT > 1) for (let k = 1; k <= NT; k++) { const T = TOWNS[k], b = document.createElement('button'); b.dataset.town = k; b.textContent = `🏘️ Town ${k}`; b.setAttribute('aria-label', `Town ${k}: #${T.lo} – #${T.last}`);
+  if (NT > 1) for (let k = 1; k <= NT; k++) { const T = TOWNS[k], b = document.createElement('button'); b.dataset.town = k; b.textContent = TOWN_NAMES[k] ? `🕌 ${tName(k)}` : `🏘️ Town ${k}`; b.setAttribute('aria-label', `Town ${k}: #${T.lo} – #${T.last}`);
     if (k === 1) b.classList.add('on');
     b.onclick = () => { closeCard(); setMode('map'); const [p, t] = townView(T); flyTo(p, t, 1400); }; box.appendChild(b); }
   else box.remove(); }
@@ -1364,7 +1381,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene: world, TOWNS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
+    window.MARS = { THREE, scene: world, TOWNS, TOWN_NAMES, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }
