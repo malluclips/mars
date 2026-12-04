@@ -781,13 +781,27 @@ const hl = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.3, 8, 40), new THREE.Me
 const SUITS = ['#F4F1E8', '#2EF2FF', '#FF6B6B', '#7CFC9A', '#B39DFF', '#FFA94D'];
 const visorM = M('#0b2a33', { metalness: 0.8, roughness: 0.15, emissive: '#0a6a70', emissiveIntensity: 0.35 });
 const capG = new THREE.CapsuleGeometry(0.55, 0.9, 4, 10), headG = new THREE.SphereGeometry(0.6, 14, 10), visorG = new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI), legG = new THREE.BoxGeometry(0.32, 0.8, 0.32), packG = new THREE.BoxGeometry(0.8, 0.9, 0.35), packM = M('#cccccc');
-function astronaut(color, vip) {
+const limbLegG = new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), limbArmG = new THREE.CapsuleGeometry(0.16, 0.6, 3, 8), gloveG = new THREE.SphereGeometry(0.2, 8, 6);
+function limb(geo, mat, x, y, len, parent) { const p = new THREE.Group(); p.position.set(x, y, 0); const m = new THREE.Mesh(geo, mat); m.position.y = -len; p.add(m); parent.add(p); return p; }
+function astronaut(color, vip) {   // body parts hang on pivots (hips, shoulders) so they swing like a real walk
   const suit = M(vip ? '#FFD23F' : color, vip ? { metalness: 0.3, roughness: 0.4 } : {});
-  const g = new THREE.Group(), sh = !MOBILE;
-  const body = add(capG, suit, 0, 1.55, 0, g, sh); add(headG, suit, 0, 2.75, 0, g, sh); add(visorG, visorM, 0, 2.78, 0.28, g, false); add(packG, packM, 0, 1.7, -0.6, g, false);
-  const legL = add(legG, suit, -0.25, 0.45, 0, g, false), legR = add(legG, suit, 0.25, 0.45, 0, g, false);
-  return { g, body, legL, legR };
+  const g = new THREE.Group(), torso = new THREE.Group(), sh = !MOBILE; g.add(torso);
+  const body = add(capG, suit, 0, 1.55, 0, torso, sh); add(headG, suit, 0, 2.75, 0, torso, sh); add(visorG, visorM, 0, 2.78, 0.28, torso, false); add(packG, packM, 0, 1.7, -0.6, torso, false);
+  const legL = limb(limbLegG, suit, -0.26, 0.92, 0.45, g), legR = limb(limbLegG, suit, 0.26, 0.92, 0.45, g);
+  const armL = limb(limbArmG, suit, -0.7, 2.05, 0.42, torso), armR = limb(limbArmG, suit, 0.7, 2.05, 0.42, torso);
+  for (const a of [armL, armR]) { const h = new THREE.Mesh(gloveG, packM); h.position.y = -0.85; a.add(h); }
+  return { g, body, torso, legL, legR, armL, armR };
 }
+// one walk cycle = 2 steps. ph advances with the distance walked (no foot sliding); amt 0 = standing, 1 = full walk
+function animWalk(a, ph, amt) {
+  const s = Math.sin(ph) * amt;
+  a.legL.rotation.x = s * 0.75; a.legR.rotation.x = -s * 0.75;
+  a.armL.rotation.x = -s * 0.65; a.armR.rotation.x = s * 0.65; a.armL.rotation.z = 0.14; a.armR.rotation.z = -0.14;
+  a.torso.position.y = (1 - Math.abs(Math.sin(ph))) * 0.1 * amt;
+  a.torso.rotation.x = 0.07 * amt; a.torso.rotation.z = Math.sin(ph) * 0.045 * amt; a.torso.rotation.y = Math.sin(ph) * 0.08 * amt;
+}
+// waving hello (right arm up, hand swinging)
+function animWave(a, t) { a.armR.rotation.x = 0; a.armR.rotation.z = -2.6 + Math.sin(t * 10) * 0.35; a.armL.rotation.x = 0; a.armL.rotation.z = 0.14; }
 const nearest = (v) => ROADS.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 const people = [];
 C.houses.forEach((h, i) => {
@@ -804,7 +818,7 @@ C.houses.forEach((h, i) => {
 });
 function stepPeople(dt, t) {
   for (const P of people) {
-    if (P.wait > 0) { P.wait -= dt; P.legL.rotation.x = P.legR.rotation.x = 0; continue; }
+    if (P.wait > 0) { P.wait -= dt; animWalk(P, 0, 0); continue; }
     if (!P.tgt) { // walk to a neighbouring crossing along the street (straight lines only)
       const horiz = Math.random() < 0.5, d = Math.random() < 0.5 ? -1 : 1;
       if (horiz) P.xi = Math.min(ROADS.length - 1, Math.max(0, P.xi + d)); else P.zi = Math.min(ROADS.length - 1, Math.max(0, P.zi + d));
@@ -814,7 +828,7 @@ function stepPeople(dt, t) {
     if (d < 0.3) { P.tgt = null; P.wait = Math.random() < 0.3 ? 1 + Math.random() * 4 : 0; continue; }
     const s = Math.min(d, P.speed * dt); P.g.position.x += dx / d * s; P.g.position.z += dz / d * s;
     P.g.rotation.y = Math.atan2(dx, dz);
-    const sw = Math.sin(t * 9 + P.ph); P.legL.rotation.x = sw * 0.6; P.legR.rotation.x = -sw * 0.6; P.body.position.y = 1.55 + Math.abs(sw) * 0.08;
+    P.cyc = (P.cyc || P.ph) + s * 3.4; animWalk(P, P.cyc, 1);
   }
 }
 
@@ -1292,7 +1306,7 @@ function stepPlayer(dt, t) {
   if (V.wheels) for (const w of V.wheels) w.rotation.x += ply.v * dt / 0.5;
   if (m === 'bike') V.lean.rotation.z = -move.x * 0.35 * Math.min(1, Math.abs(ply.v) / 12);
   if (m === 'rover') V.g.position.y = ply.y + Math.abs(Math.sin(t * 6)) * 0.08 * Math.min(1, Math.abs(ply.v) / 5);
-  if (m === 'walk') { const sw = Math.sin(t * (6 + Math.abs(ply.v))) * Math.min(1, Math.abs(ply.v) / 2); V.legL.rotation.x = sw * 0.6; V.legR.rotation.x = -sw * 0.6; }
+  if (m === 'walk') { ply.cyc = (ply.cyc || 0) + ply.v * dt * 3.4; animWalk(V, ply.cyc, Math.min(1, Math.abs(ply.v) / 2.5)); }
   const kmh = Math.round(Math.abs(ply.v) * 3.6);
   hud.innerHTML = fastK > 1 ? `${kmh} <small>km/h · 🛣️ Highway · Town ${townAt(ply.x, ply.z)}</small>` : m === 'walk' ? `${kmh} <small>km/h</small>` : (m === 'plane' || m === 'heli') ? `${kmh} km/h<small>ഉയരം ${Math.round(ply.y)} m</small>` : `${kmh} <small>km/h</small>`;
 }
@@ -1373,7 +1387,7 @@ ply.mode = ''; placeParked(); setMode(SPEC[qs.get('mode')] ? qs.get('mode') : 'm
 if (byNum[qh]) setTimeout(() => showHouse(byNum[qh], false), 500);
 // ---------- 🟢 LIVE multiplayer (see live.js); ?nolive turns it off ----------
 if (!qs.has('film') && !qs.has('nolive')) {
-  window.MARS_LIVE_API = { THREE, world, ply, VEH, astronaut, label, clean, toast, townAt, byUser, MOBILE, camera, get CUR() { return CUR; } };
+  window.MARS_LIVE_API = { THREE, world, ply, VEH, astronaut, animWalk, animWave, label, PLOT_OF, showHouse, setMode, clean, toast, townAt, byUser, MOBILE, camera, get CUR() { return CUR; } };
   import('./live.js').catch((e) => console.warn('LIVE off', e));
 }
 // ---------- visit counter (free hits.sh badge; counts page opens on the public site only) ----------
@@ -1388,7 +1402,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene: world, TOWNS, TOWN_NAMES, TOWN_BUILDS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
+    window.MARS = { THREE, scene: world, astronaut, animWalk, animWave, label, PLOT_OF, START, TOWNS, TOWN_NAMES, TOWN_BUILDS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>🛡️ Mars Admin</title>
+<style>
+  :root { --bg:#160604; --card:#2B0A05; --gold:#FFD23F; --cyan:#2EF2FF; --ink:#FFF4E6; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, 'Noto Sans Malayalam', sans-serif; }
+  header { position:sticky; top:0; background:var(--card); padding:10px 12px; border-bottom:2px solid var(--gold); z-index:5; }
+  h1 { margin:0 0 6px; font-size:18px; color:var(--gold); }
+  .bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  button, input, select { font:inherit; border-radius:999px; border:1px solid #ffffff33; background:#00000055; color:var(--ink); padding:6px 12px; }
+  button { cursor:pointer; font-weight:700; } button.gold { background:var(--gold); color:#2B0A05; border:0; } button.red { background:#ff3d7f; border:0; color:#fff; }
+  #status { font-weight:800; } main { display:grid; grid-template-columns: 1fr 300px; gap:10px; padding:10px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .box { background:var(--card); border-radius:14px; padding:10px; } .box h2 { margin:0 0 8px; font-size:15px; color:var(--cyan); }
+  #feed { max-height:70vh; overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
+  .msg { display:flex; gap:6px; align-items:flex-start; padding:5px 6px; border-radius:8px; background:#00000040; }
+  .msg .t { opacity:.6; font-size:11px; white-space:nowrap; } .msg .k { font-size:11px; padding:1px 6px; border-radius:6px; background:#ffffff22; white-space:nowrap; }
+  .msg .k.w { background:#B39DFF55; } .msg .k.g { background:#FFD23F55; } .msg .who { font-weight:800; color:#7CFC9A; white-space:nowrap; } .msg .x { flex:1; word-break:break-word; }
+  .msg button { padding:2px 8px; font-size:12px; }
+  .row { display:flex; gap:6px; align-items:center; padding:5px 0; border-bottom:1px solid #ffffff18; } .row span { flex:1; word-break:break-all; }
+  textarea { width:100%; box-sizing:border-box; height:90px; background:#0008; color:var(--ink); border-radius:10px; font-size:11px; }
+  .note { font-size:12px; opacity:.75; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ MALLU MARS – ADMIN</h1>
+  <div class="bar"><span id="status">⚪ connecting…</span><input id="q" placeholder="🔍 search name / text"><button id="dl">⬇️ Chat log (.csv)</button><button id="clr">🗑️ Clear saved log</button></div>
+</header>
+<main>
+  <section class="box"><h2>💬 ALL CHAT (town · 🤫 whisper · 👥 group)</h2><div id="feed"></div>
+    <p class="note">Chat is saved in THIS browser only while this page is open (up to 20,000 messages). Keep this tab open to collect chat.</p></section>
+  <aside>
+    <div class="box"><h2>🟢 ONLINE NOW</h2><div id="online"></div></div><br>
+    <div class="box"><h2>🔇 MUTED (everyone)</h2><div id="mutes"></div></div><br>
+    <div class="box"><h2>🔑 ADMIN KEY</h2><div id="keyBox"></div></div>
+  </aside>
+</main>
+<script type="module">
+const ROOT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'malluclips-mars/test' : 'malluclips-mars/v1', T_MOD = ROOT + '/mod';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nm = (n, i) => (n ? '@' + n : 'Guest ' + String(i).slice(0, 3).toUpperCase());
+
+// ---------- key (private key stays in this browser; admin_pub.json goes on the site) ----------
+let PRIV = null;
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const save = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); };
+async function loadKey() {
+  const j = localStorage.getItem('marsAdminPriv');
+  if (j) PRIV = await crypto.subtle.importKey('jwk', JSON.parse(j), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  renderKey();
+}
+function pubOf(jwk) { const { kty, crv, x, y } = jwk; return { kty, crv, x, y, ext: true, key_ops: ['verify'] }; }
+function renderKey() {
+  const j = localStorage.getItem('marsAdminPriv');
+  if (!j) { $('keyBox').innerHTML = `<p class="note">No admin key in this browser.</p><button class="gold" id="mk">🔑 Create admin key</button><p class="note">or import your backup:</p><input type="file" id="imp" accept=".json">`;
+    $('mk').onclick = async () => { const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const jwk = await crypto.subtle.exportKey('jwk', k.privateKey); localStorage.setItem('marsAdminPriv', JSON.stringify(jwk)); loadKey(); };
+    $('imp').onchange = async (e) => { const t = await e.target.files[0].text(); localStorage.setItem('marsAdminPriv', t); loadKey(); };
+    return; }
+  const pub = JSON.stringify(pubOf(JSON.parse(j)));
+  $('keyBox').innerHTML = `<p class="note">✅ Admin key ready. Put this PUBLIC key on the site as <b>admin_pub.json</b>:</p><textarea id="pubTxt" readonly>${esc(pub)}</textarea>
+    <div class="bar"><button id="dpub">⬇️ admin_pub.json</button><button id="dpriv" class="red">⬇️ PRIVATE backup</button></div>
+    <p class="note">⚠️ Never upload or share the PRIVATE backup. Keep it to use this admin page on another device.</p>`;
+  $('dpub').onclick = () => save('admin_pub.json', pub);
+  $('dpriv').onclick = () => save('mars-admin-PRIVATE-key.json', j);
+}
+
+// ---------- mutes (signed, retained on the broker so every player gets them) ----------
+let mutes = [];
+async function publishMutes() {
+  if (!PRIV) { alert('Admin key ഇല്ല'); return; }
+  mutes = mutes.filter((m) => m.until > Date.now());
+  const d = JSON.stringify({ list: mutes, ts: Date.now() });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, PRIV, new TextEncoder().encode(d));
+  client.publish(T_MOD, JSON.stringify({ d, s: b64(sig) }), { qos: 1, retain: true }); renderMutes();
+}
+function mute(i, n, mins) { mutes = mutes.filter((m) => m.i !== i); mutes.push({ i, n: n || '', until: Date.now() + mins * 60000 }); publishMutes(); }
+function unmute(i) { mutes = mutes.filter((m) => m.i !== i); publishMutes(); }
+function renderMutes() {
+  const t = Date.now(), list = mutes.filter((m) => m.until > t);
+  $('mutes').innerHTML = list.map((m) => `<div class="row"><span>${esc(nm(m.n, m.i))}<br><small class="note">until ${new Date(m.until).toLocaleString('en-IN')}</small></span><button data-un="${esc(m.i)}">🔊 Unmute</button></div>`).join('') || '<p class="note">Nobody muted</p>';
+  $('mutes').querySelectorAll('[data-un]').forEach((b) => b.onclick = () => unmute(b.dataset.un));
+}
+const MUTE_OPTS = [['10m', 10], ['1h', 60], ['1d', 1440], ['7d', 10080], ['ban', 525600]];
+const muteBtns = (i, n) => `<select data-i="${esc(i)}" data-n="${esc(n || '')}"><option value="">🔇 Mute…</option>${MUTE_OPTS.map(([l, v]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
+function wireMute(root) { root.querySelectorAll('select[data-i]').forEach((s) => s.onchange = () => { if (s.value) { mute(s.dataset.i, s.dataset.n, +s.value); s.value = ''; } }); }
+
+// ---------- chat log ----------
+let LOG = JSON.parse(localStorage.getItem('marsChatLog') || '[]');
+const kindOf = (topic, t) => (topic.includes('/dm/') ? 'w' : topic.includes('/g/') ? 'g' : 'town');
+function row(m) {
+  const k = m.k === 'w' ? `<span class="k w">🤫 → ${esc(m.to)}</span>` : m.k === 'g' ? `<span class="k g">👥 ${esc(m.to)}</span>` : `<span class="k">🌍 ${esc(m.to)}</span>`;
+  return `<div class="msg"><span class="t">${new Date(m.ts).toLocaleTimeString('en-IN')}</span>${k}<span class="who">${esc(nm(m.n, m.i))}</span><span class="x">${esc(m.x)}</span>${muteBtns(m.i, m.n)}</div>`;
+}
+function renderFeed() {
+  const q = $('q').value.trim().toLowerCase();
+  const list = (q ? LOG.filter((m) => (m.n + ' ' + m.x + ' ' + m.i).toLowerCase().includes(q)) : LOG).slice(-400);
+  $('feed').innerHTML = list.map(row).join(''); wireMute($('feed')); $('feed').scrollTop = 1e9;
+}
+$('q').oninput = renderFeed;
+$('clr').onclick = () => { if (confirm('Saved chat log delete ചെയ്യണോ?')) { LOG = []; localStorage.removeItem('marsChatLog'); renderFeed(); } };
+$('dl').onclick = () => { const csv = 'time,type,to,name,id,text\n' + LOG.map((m) => [new Date(m.ts).toISOString(), m.k, m.to, nm(m.n, m.i), m.i, m.x].map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `mars-chat-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); };
+
+// ---------- who is online ----------
+const seen = new Map();   // id -> {n, town, ts}
+function renderOnline() {
+  const t = Date.now(); for (const [i, s] of seen) if (t - s.ts > 12000) seen.delete(i);
+  $('online').innerHTML = [...seen].map(([i, s]) => `<div class="row"><span>${esc(nm(s.n, i))} <small class="note">${s.town ? 'Town ' + s.town : ''}</small></span>${muteBtns(i, s.n)}</div>`).join('') || '<p class="note">Nobody online</p>';
+  wireMute($('online'));
+}
+setInterval(renderOnline, 3000);
+
+// ---------- connect ----------
+let client;
+const mod = await import('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.esm.js'); const mqtt = mod.connect ? mod : mod.default;
+client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', { clientId: 'marsadmin_' + Math.random().toString(36).slice(2, 8), reconnectPeriod: 4000 });
+client.on('connect', () => { $('status').textContent = '🟢 connected'; client.subscribe(ROOT + '/#'); });
+client.on('close', () => { $('status').textContent = '🟡 reconnecting…'; });
+client.on('message', (topic, buf) => {
+  let d; try { d = JSON.parse(buf.toString()); } catch { return; }
+  if (topic === T_MOD) { try { const x = JSON.parse(d.d); if (Array.isArray(x.list)) { mutes = x.list; renderMutes(); } } catch {} return; }
+  if (!d || typeof d.i !== 'string') return;
+  const town = (topic.match(/\/town\/(\d+)/) || [])[1];
+  if (town && d.m) seen.set(d.i, { n: d.n || '', town, ts: Date.now() });
+  if ((d.t === 'c' || d.t === 'w') && typeof d.x === 'string') {
+    const k = kindOf(topic), to = k === 'town' ? 'Town ' + town : k === 'w' ? (seen.get(topic.split('/').pop())?.n ? '@' + seen.get(topic.split('/').pop()).n : topic.split('/').pop().slice(0, 3).toUpperCase()) : 'group ' + topic.split('/').pop().slice(-4);
+    const m = { ts: Date.now(), k, to, i: d.i, n: String(d.n || '').slice(0, 30), x: d.x.slice(0, 200) };
+    LOG.push(m); if (LOG.length > 20000) LOG = LOG.slice(-20000);
+    try { localStorage.setItem('marsChatLog', JSON.stringify(LOG)); } catch {}
+    if (!$('q').value) { $('feed').insertAdjacentHTML('beforeend', row(m)); wireMute($('feed').lastElementChild); $('feed').scrollTop = 1e9; }
+  }
+});
+loadKey(); renderFeed(); renderMutes();
+</script>
+</body>
+</html>
