@@ -170,7 +170,7 @@ for (let k = 2; k <= NT; k++) {
 TOWNS[1].count = C.houses.filter((h) => h.n <= T1MAX).length; TOWNS[1].last = maxN;
 // ✍️ town names chosen by followers (most-liked comment on the Mars reel wins). by = Instagram username, dp = show their DP
 const TOWN_NAMES = {};   // town names come only from comments that name a town (none yet)
-const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 } };   // build ideas from comments
+const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 }, 6: { name: 'Pranav School', by: '_just.pranav____', day: 7 } };   // build ideas from comments
 const tName = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name : `Town ${k}`);
 const TNAME = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name.toUpperCase() : `TOWN ${k}`);
 const NJ = Math.ceil((NT - 1) / 2), ZEND = NJ * JS;   // number of junctions, end of the highway
@@ -944,7 +944,7 @@ function buildTown(T) {
   g.add(poles, bulbs);
   const bd = new THREE.Mesh(new THREE.RingGeometry(E + 0.6, E + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' })); bd.rotation.x = -Math.PI / 2; bd.position.y = 0.06; bd.scale.setScalar(Math.SQRT2); g.add(bd);
   // town square: gold monument + town name
-  const TN = TOWN_NAMES[T.k], TB = TOWN_BUILDS[T.k], taj = TB && /taj/i.test(TB.name);
+  const TN = TOWN_NAMES[T.k], TB = TOWN_BUILDS[T.k], taj = TB && /taj/i.test(TB.name), school = TB && /school/i.test(TB.name);
   if (taj) {   // 🕌 a small Taj Mahal in the town square (build idea from a follower)
     const W1 = M('#FBF8F2', { roughness: 0.5 }), W2 = M('#EDE6D8', { roughness: 0.6 });
     add(new THREE.BoxGeometry(17, 1, 17), W2, 0, 0.5, 0, g); add(new THREE.BoxGeometry(10, 8, 10), W1, 0, 5, 0, g);
@@ -955,12 +955,24 @@ function buildTown(T) {
     for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]]) { add(new THREE.CylinderGeometry(0.9, 0.9, 1.2, 12), W1, x, 9.6, z, g); add(new THREE.SphereGeometry(1.1, 14, 10), W1, x, 10.6, z, g); }
     for (const [x, z] of [[-7.6, -7.6], [7.6, -7.6], [-7.6, 7.6], [7.6, 7.6]]) { add(new THREE.CylinderGeometry(0.45, 0.6, 13, 12), W1, x, 7.5, z, g); add(new THREE.SphereGeometry(0.75, 12, 8), W1, x, 14.4, z, g); }
     solid(T.cx, T.cz, 8.6, 8.6);
+  } else if (school) {   // 🏫 a two-floor Kerala school in the town square (asked for by a follower)
+    const Y = M('#F6D57A', { roughness: 0.7 }), RF = M('#B23A2A', { roughness: 0.6 }), WN = M('#2A4A6B', { emissive: '#335577', emissiveIntensity: 0.35 }), WT = M('#FFFFFF');
+    add(new THREE.BoxGeometry(19, 0.6, 11), M('#cfc6b4'), 0, 0.3, 0, g);
+    add(new THREE.BoxGeometry(16, 7, 7), Y, 0, 4.1, 0, g);
+    add(new THREE.BoxGeometry(17.2, 0.6, 8.2), RF, 0, 7.9, 0, g);
+    const rf = add(new THREE.CylinderGeometry(0.01, 6, 3, 4, 1), RF, 0, 9.7, 0, g); rf.rotation.y = Math.PI / 4; rf.scale.set(2.05, 1, 0.95);
+    for (const y of [2.6, 5.7]) for (const x of [-6, -3, 3, 6, ...(y > 4 ? [0] : [])]) for (const z of [3.56, -3.56]) add(new THREE.BoxGeometry(1.5, 1.5, 0.12), WN, x, y, z, g, false);
+    add(new THREE.BoxGeometry(2, 3.2, 0.2), M('#6b3a1e'), 0, 2.2, 3.6, g, false);
+    add(new THREE.BoxGeometry(9, 1.3, 0.25), WT, 0, 7.2, 3.75, g, false);
+    add(new THREE.CylinderGeometry(0.12, 0.12, 11, 8), WT, 9.5, 5.8, 4.5, g, false);
+    add(new THREE.BoxGeometry(2.2, 0.45, 0.05), M('#FF9933'), 10.6, 10.6, 4.5, g, false); add(new THREE.BoxGeometry(2.2, 0.45, 0.05), WT, 10.6, 10.15, 4.5, g, false); add(new THREE.BoxGeometry(2.2, 0.45, 0.05), M('#138808'), 10.6, 9.7, 4.5, g, false);
+    solid(T.cx, T.cz, 9, 5);
   } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
   const ty = taj ? 26 : 18;
   const t1 = label(TN ? `🕌 ${TNAME(T.k)} · Town ${T.k}` : `🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = ty; g.add(t1);
   const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = ty - 3; g.add(t2);
   if (TN) { const cr = label(`✍️ പേരിട്ടത്: @${TN.by} · ❤️ ${TN.likes} likes`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); cr.position.y = ty - 5.6; g.add(cr); }
-  if (TB) { const bl = label(`🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
+  if (TB) { const bl = label(school ? `🏫 ${TB.name.toUpperCase()} · for @${TB.by} 🎓` : `🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
   // gate where the side road arrives
   const gx = T.gx - T.cx;
   for (const z of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), GOLD, gx, 6.5, z, g, false); solid(T.gx, T.cz + z, 1.1, 1.1); }
