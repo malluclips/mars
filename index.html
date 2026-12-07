@@ -170,7 +170,7 @@ for (let k = 2; k <= NT; k++) {
 TOWNS[1].count = C.houses.filter((h) => h.n <= T1MAX).length; TOWNS[1].last = maxN;
 // ✍️ town names chosen by followers (most-liked comment on the Mars reel wins). by = Instagram username, dp = show their DP
 const TOWN_NAMES = {};   // town names come only from comments that name a town (none yet)
-const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 }, 3: { name: 'Eiffel Tower', by: '4.abhi_na_v', likes: 2, day: 8 }, 6: { name: 'Pranav School', by: '_just.pranav____', day: 7 } };   // build ideas from comments
+const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 }, 3: { name: 'Eiffel Tower', by: '4.abhi_na_v', likes: 2, day: 8 }, 6: { name: 'Pranav School', by: '_just.pranav____', day: 7 }, 9: { name: 'Dam', by: 'harikunju45', likes: 3, day: 9 }, 10: { name: 'Fire Station', by: '_drift_sou_l_', likes: 3, day: 9 } };   // build ideas from comments
 const tName = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name : `Town ${k}`);
 const TNAME = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name.toUpperCase() : `TOWN ${k}`);
 const NJ = Math.ceil((NT - 1) / 2), ZEND = NJ * JS;   // number of junctions, end of the highway
@@ -944,7 +944,7 @@ function buildTown(T) {
   g.add(poles, bulbs);
   const bd = new THREE.Mesh(new THREE.RingGeometry(E + 0.6, E + 1.4, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#FFD23F' })); bd.rotation.x = -Math.PI / 2; bd.position.y = 0.06; bd.scale.setScalar(Math.SQRT2); g.add(bd);
   // town square: gold monument + town name
-  const TN = TOWN_NAMES[T.k], TB = TOWN_BUILDS[T.k], taj = TB && /taj/i.test(TB.name), school = TB && /school/i.test(TB.name), eiffel = TB && /eiffel/i.test(TB.name);
+  const TN = TOWN_NAMES[T.k], TB = TOWN_BUILDS[T.k], taj = TB && /taj/i.test(TB.name), school = TB && /school/i.test(TB.name), eiffel = TB && /eiffel/i.test(TB.name), fire = TB && /fire/i.test(TB.name), dam = TB && /dam/i.test(TB.name);
   if (taj) {   // 🕌 a small Taj Mahal in the town square (build idea from a follower)
     const W1 = M('#FBF8F2', { roughness: 0.5 }), W2 = M('#EDE6D8', { roughness: 0.6 });
     add(new THREE.BoxGeometry(17, 1, 17), W2, 0, 0.5, 0, g); add(new THREE.BoxGeometry(10, 8, 10), W1, 0, 5, 0, g);
@@ -986,12 +986,36 @@ function buildTown(T) {
     add(new THREE.BoxGeometry(1.4, 1.4, 1.4), LT, 0, 41.8, 0, g, false);
     add(new THREE.CylinderGeometry(0.12, 0.12, 4.5, 6), IR, 0, 44.6, 0, g, false);
     solid(T.cx, T.cz, 9.5, 9.5);
-  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
-  const ty = taj ? 26 : eiffel ? 50 : 18;
+  } else if (fire) {   // 🚒 a fire station in the town square (most-liked build idea from a follower)
+    const RD = M('#C8241C', { roughness: 0.6 }), WT = M('#F4F1E8', { roughness: 0.7 }), DK = M('#2a2a2a'), GL = M('#9fd3ff', { emissive: '#335577', emissiveIntensity: 0.3 });
+    add(new THREE.BoxGeometry(22, 0.5, 16), M('#8d8a84'), 0, 0.25, 0, g);
+    add(new THREE.BoxGeometry(15, 8, 8), RD, -1.5, 4.5, -2, g);
+    add(new THREE.BoxGeometry(15.6, 0.6, 8.6), WT, -1.5, 8.8, -2, g);
+    for (const x of [-6, -1.5, 3]) { add(new THREE.BoxGeometry(3.4, 4.6, 0.2), WT, x, 2.8, 2.05, g, false); for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(3.2, 0.12, 0.22), M('#bdb8ae'), x, 1.0 + k * 1.1, 2.12, g, false); }
+    for (const x of [-6, -1.5, 3]) add(new THREE.BoxGeometry(2, 1.1, 0.15), GL, x, 6.6, 2.05, g, false);
+    add(new THREE.BoxGeometry(11, 1.4, 0.25), WT, -1.5, 8.0, 2.2, g, false);
+    add(new THREE.BoxGeometry(3.6, 15, 3.6), RD, 8.2, 7.75, -3.5, g); add(new THREE.BoxGeometry(4.2, 0.6, 4.2), WT, 8.2, 15.5, -3.5, g);
+    const sir = add(new THREE.SphereGeometry(0.9, 14, 10), M('#FF2E2E', { emissive: '#FF2E2E', emissiveIntensity: 1.2 }), 8.2, 16.6, -3.5, g, false); sir.userData.siren = true;
+    const truck = new THREE.Group(); truck.position.set(-1.5, 0, 6.2); g.add(truck);
+    add(new THREE.BoxGeometry(8.5, 2.6, 2.8), RD, 0, 2.0, 0, truck); add(new THREE.BoxGeometry(2.6, 2.0, 2.7), RD, 4.9, 1.7, 0, truck); add(new THREE.BoxGeometry(0.1, 1.0, 2.2), GL, 6.22, 2.0, 0, truck, false);
+    add(new THREE.BoxGeometry(7.5, 0.3, 0.6), M('#d9d9d9', { metalness: 0.6 }), -0.4, 3.5, 0, truck, false);
+    for (const x of [-2.8, 0.2, 4.6]) for (const z of [-1.45, 1.45]) { const w = add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), DK, x, 0.75, z, truck, false); w.rotation.x = Math.PI / 2; }
+    add(new THREE.BoxGeometry(0.6, 0.35, 1.6), M('#2E6BFF', { emissive: '#2E6BFF', emissiveIntensity: 1.2 }), 4.9, 2.85, 0, truck, false);
+    solid(T.cx - 1.5, T.cz - 2, 7.6, 4.2); solid(T.cx + 8.2, T.cz - 3.5, 1.9, 1.9);
+  } else if (dam) {   // 🌊 a dam with a reservoir in the town square (most-liked build idea from a follower)
+    const CN = M('#c9c4b8', { roughness: 0.8 }), RK = M('#8a4a2c', { roughness: 0.95 }), WA = M('#2E8FE0', { emissive: '#1b5f9c', emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.2 }), FO = M('#EAF6FF', { emissive: '#bfe3ff', emissiveIntensity: 0.6 });
+    for (let k = -4; k <= 4; k++) { const a = k * 0.09, s = add(new THREE.BoxGeometry(2.6, 10, 2.6), CN, Math.sin(a) * 26, 5, 26 - Math.cos(a) * 26, g); s.rotation.y = a; }
+    add(new THREE.BoxGeometry(24, 0.6, 3.4), M('#9e9a90'), 0, 10.3, 0.4, g);
+    for (const x of [-9, 9]) { const r = add(new THREE.ConeGeometry(7, 13, 7), RK, x * 1.45, 6, -2, g); r.scale.z = 1.3; }
+    add(new THREE.BoxGeometry(22, 8.2, 16), WA, 0, 4.1, -9.5, g, false);
+    for (const x of [-4.5, -1.5, 1.5, 4.5]) { add(new THREE.BoxGeometry(1.8, 0.2, 7), FO, x, 4.5, 4.2, g, false).rotation.x = 1.05; add(new THREE.BoxGeometry(2.6, 0.8, 2.6), FO, x, 0.4, 7.4, g, false); }
+    add(new THREE.BoxGeometry(20, 0.3, 7), WA, 0, 0.15, 9, g, false);
+    solid(T.cx, T.cz - 4, 12, 8);  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
+  const ty = taj ? 26 : eiffel ? 50 : fire ? 24 : dam ? 20 : 18;
   const t1 = label(TN ? `🕌 ${TNAME(T.k)} · Town ${T.k}` : `🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = ty; g.add(t1);
   const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = ty - 3; g.add(t2);
   if (TN) { const cr = label(`✍️ പേരിട്ടത്: @${TN.by} · ❤️ ${TN.likes} likes`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); cr.position.y = ty - 5.6; g.add(cr); }
-  if (TB) { const bl = label(school ? `🏫 ${TB.name.toUpperCase()} · for @${TB.by} 🎓` : eiffel ? `🗼 EIFFEL TOWER · idea @${TB.by} ❤️ ${TB.likes}` : `🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
+  if (TB) { const bl = label(school ? `🏫 ${TB.name.toUpperCase()} · for @${TB.by} 🎓` : eiffel ? `🗼 EIFFEL TOWER · idea @${TB.by} ❤️ ${TB.likes}` : fire ? `🚒 FIRE STATION · idea @${TB.by} ❤️ ${TB.likes}` : dam ? `🌊 DAM · idea @${TB.by} ❤️ ${TB.likes}` : `🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
   // gate where the side road arrives
   const gx = T.gx - T.cx;
   for (const z of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), GOLD, gx, 6.5, z, g, false); solid(T.gx, T.cz + z, 1.1, 1.1); }
