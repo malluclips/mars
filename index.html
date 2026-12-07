@@ -929,6 +929,47 @@ function townNameBoard(T, g, gx) {
   const cnt = label(`🚀 ${names.length} പേർ · നിങ്ങളുടെ പേര് ഈ Board-ൽ ഉണ്ട്`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); cnt.position.set(0, 1.6 + 15 + 6.4, 0); b.add(cnt);
   T.board = { x: T.cx + bx, z: T.cz + bz }; solid(T.board.x, T.board.z, W / 2 + 1, 1);
 }
+// 🌊 the dam stands OUTSIDE the town, on the far side from the highway: a lake held between rock hills,
+// a river that runs along the town edge (not through it), and power lines into town.
+// (EP10: followers said a dam in the middle of a town is not logical. They were right, so it moved here.)
+function buildDam(T, g) {
+  const s = T.side, E = T.EDGE, X = s * (E + 34), WH = 15;   // X = dam wall line (local x), WH = wall height
+  const CN = M('#cfcac0', { roughness: 0.8 }), RK = M('#8a4a2c', { roughness: 0.95 }), RD = M('#6e6a62'),
+    WA = M('#2E8FE0', { emissive: '#1b5f9c', emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.2 }),
+    FO = M('#EAF6FF', { emissive: '#bfe3ff', emissiveIntensity: 0.7 }), ST = M('#9aa3ad', { metalness: 0.6, roughness: 0.4 });
+  // curved concrete wall (an arch dam bows towards the lake), road on top
+  for (let k = -8; k <= 8; k++) { const z = k * 4.2, x = X + s * (4 - k * k * 0.06);
+    const w = add(new THREE.BoxGeometry(3.4, WH, 4.5), CN, x, WH / 2, z, g); w.rotation.y = s * k * 0.028; }
+  for (let k = -8; k <= 8; k++) { const z = k * 4.2, x = X + s * (4 - k * k * 0.06); add(new THREE.BoxGeometry(3.8, 0.5, 4.5), RD, x, WH + 0.25, z, g, false); }
+  // the lake behind the wall, between two rock ridges
+  const LX = X + s * 52;
+  add(new THREE.BoxGeometry(92, WH - 2, 76), WA, LX, (WH - 2) / 2, 0, g, false);
+  for (const sz of [-1, 1]) for (let q = 0; q < 7; q++) { const r = add(new THREE.ConeGeometry(11 + (q % 3) * 3, 24 + (q % 2) * 8, 7), RK, X + s * (2 + q * 15), 11, sz * (41 + (q % 2) * 4), g); r.scale.z = 0.8; }
+  for (let q = 0; q < 6; q++) add(new THREE.ConeGeometry(14, 30, 7), RK, X + s * 100, 14, -38 + q * 15, g);
+  // spillway: 3 gates, white water falling to the river below
+  for (const z of [-7, 0, 7]) { add(new THREE.BoxGeometry(1.2, WH - 3, 4.2), FO, X - s * 1.2, (WH - 3) / 2 + 1, z, g, false);
+    add(new THREE.BoxGeometry(5, 1.4, 5), FO, X - s * 4.5, 0.7, z, g, false); add(new THREE.BoxGeometry(4.6, 1.2, 0.5), ST, X - s * 0.2, WH - 1.2, z, g, false); }
+  // river: from the dam base it turns and runs ALONG the town edge, out to the hills (never into the town)
+  const RX = X - s * 10;
+  add(new THREE.BoxGeometry(14, 0.3, 26), WA, X - s * 5, 0.15, 0, g, false);
+  add(new THREE.BoxGeometry(10, 0.3, E + 110), WA, RX, 0.16, (E + 110) / 2, g, false);
+  for (let k = 0; k < 14; k++) add(new THREE.BoxGeometry(0.8, 0.12, 2.2), FO, RX + (k % 3 - 1) * 2.5, 0.35, 6 + k * 9, g, false);
+  for (const ex of [-6, 6]) add(new THREE.BoxGeometry(1, 0.8, E + 110), RK, RX + ex, 0.4, (E + 110) / 2 + 2, g, false);
+  // ⚡ power house at the foot of the dam + pylons carrying current into town
+  add(new THREE.BoxGeometry(7, 5, 9), M('#F4F1E8'), X - s * 6, 2.5, -20, g); add(new THREE.BoxGeometry(7.4, 0.5, 9.4), M('#C8241C'), X - s * 6, 5.2, -20, g, false);
+  const PY = [X - s * 6, X - s * 18, s * (E + 4)];
+  PY.forEach((x) => { add(new THREE.CylinderGeometry(0.35, 0.6, 14, 6), ST, x, 7, -20, g); add(new THREE.BoxGeometry(0.3, 0.3, 6), ST, x, 13.6, -20, g, false); });
+  for (let a = 0; a < PY.length - 1; a++) for (const dz of [-2.6, 2.6]) { const L = Math.abs(PY[a + 1] - PY[a]);
+    add(new THREE.BoxGeometry(L, 0.08, 0.08), M('#222'), (PY[a] + PY[a + 1]) / 2, 13.3, -20 + dz, g, false); }
+  // labels
+  const dl = label(`🌊 DAM · idea @harikunju45 ❤️ 3`, { color: '#05202A', bg: '#2EF2FF', size: 50, scale: 2.2 }); dl.position.set(X, WH + 9, 0); g.add(dl);
+  const dl2 = label(`✅ Town-ന് പുറത്ത് · Followers പറഞ്ഞത് ശരി!`, { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.8 }); dl2.position.set(X, WH + 5.6, 0); g.add(dl2);
+  const rl = label('🏞️ പുഴ → town-ന് അരികിലൂടെ', { color: '#FFFFFF', bg: 'rgba(10,40,80,0.85)', size: 44, scale: 1.4 }); rl.position.set(RX, 6, E * 0.6); g.add(rl);
+  const pl = label('⚡ Current → Town 9', { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.3 }); pl.position.set(X - s * 6, 9, -20); g.add(pl);
+  T.dam = { x: T.cx + X, z: T.cz, lx: X, s };
+  for (let k = -8; k <= 8; k++) solid(T.cx + X + s * (4 - k * k * 0.06), T.cz + k * 4.2, 1.9, 2.3);
+  solid(T.cx + LX, T.cz, 46, 38); solid(T.cx + X - s * 6, T.cz - 20, 3.6, 4.6);
+}
 function buildTown(T) {
   const g = new THREE.Group(); g.position.set(T.cx, 0, T.cz); g.visible = false; world.add(g); T.g = g;
   const E = T.EDGE, o = new THREE.Object3D(); BOXES = T.boxes;
@@ -1002,20 +1043,18 @@ function buildTown(T) {
     for (const x of [-2.8, 0.2, 4.6]) for (const z of [-1.45, 1.45]) { const w = add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), DK, x, 0.75, z, truck, false); w.rotation.x = Math.PI / 2; }
     add(new THREE.BoxGeometry(0.6, 0.35, 1.6), M('#2E6BFF', { emissive: '#2E6BFF', emissiveIntensity: 1.2 }), 4.9, 2.85, 0, truck, false);
     solid(T.cx - 1.5, T.cz - 2, 7.6, 4.2); solid(T.cx + 8.2, T.cz - 3.5, 1.9, 1.9);
-  } else if (dam) {   // 🌊 a dam with a reservoir in the town square (most-liked build idea from a follower)
-    const CN = M('#c9c4b8', { roughness: 0.8 }), RK = M('#8a4a2c', { roughness: 0.95 }), WA = M('#2E8FE0', { emissive: '#1b5f9c', emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.2 }), FO = M('#EAF6FF', { emissive: '#bfe3ff', emissiveIntensity: 0.6 });
-    for (let k = -4; k <= 4; k++) { const a = k * 0.09, s = add(new THREE.BoxGeometry(2.6, 10, 2.6), CN, Math.sin(a) * 26, 5, 26 - Math.cos(a) * 26, g); s.rotation.y = a; }
-    add(new THREE.BoxGeometry(24, 0.6, 3.4), M('#9e9a90'), 0, 10.3, 0.4, g);
-    for (const x of [-9, 9]) { const r = add(new THREE.ConeGeometry(7, 13, 7), RK, x * 1.45, 6, -2, g); r.scale.z = 1.3; }
-    add(new THREE.BoxGeometry(22, 8.2, 16), WA, 0, 4.1, -9.5, g, false);
-    for (const x of [-4.5, -1.5, 1.5, 4.5]) { add(new THREE.BoxGeometry(1.8, 0.2, 7), FO, x, 4.5, 4.2, g, false).rotation.x = 1.05; add(new THREE.BoxGeometry(2.6, 0.8, 2.6), FO, x, 0.4, 7.4, g, false); }
-    add(new THREE.BoxGeometry(20, 0.3, 7), WA, 0, 0.15, 9, g, false);
-    solid(T.cx, T.cz - 4, 12, 8);  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
+  } else if (dam) {   // 💧 town square: a water tank fed by the dam (the dam itself is OUTSIDE the town, see buildDam)
+    const TK = M('#2E8FE0', { roughness: 0.4, metalness: 0.3 }), LG = M('#c9c4b8', { roughness: 0.8 });
+    for (const [x, z] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) add(new THREE.BoxGeometry(0.7, 9, 0.7), LG, x, 4.5, z, g);
+    add(new THREE.CylinderGeometry(4, 4, 4.5, 20), TK, 0, 11.2, 0, g); add(new THREE.ConeGeometry(4.3, 1.6, 20), LG, 0, 14.2, 0, g);
+    solid(T.cx, T.cz, 3, 3);
+    buildDam(T, g);
+  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
   const ty = taj ? 26 : eiffel ? 50 : fire ? 24 : dam ? 20 : 18;
   const t1 = label(TN ? `🕌 ${TNAME(T.k)} · Town ${T.k}` : `🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = ty; g.add(t1);
   const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = ty - 3; g.add(t2);
   if (TN) { const cr = label(`✍️ പേരിട്ടത്: @${TN.by} · ❤️ ${TN.likes} likes`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); cr.position.y = ty - 5.6; g.add(cr); }
-  if (TB) { const bl = label(school ? `🏫 ${TB.name.toUpperCase()} · for @${TB.by} 🎓` : eiffel ? `🗼 EIFFEL TOWER · idea @${TB.by} ❤️ ${TB.likes}` : fire ? `🚒 FIRE STATION · idea @${TB.by} ❤️ ${TB.likes}` : dam ? `🌊 DAM · idea @${TB.by} ❤️ ${TB.likes}` : `🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
+  if (TB) { const bl = label(school ? `🏫 ${TB.name.toUpperCase()} · for @${TB.by} 🎓` : eiffel ? `🗼 EIFFEL TOWER · idea @${TB.by} ❤️ ${TB.likes}` : fire ? `🚒 FIRE STATION · idea @${TB.by} ❤️ ${TB.likes}` : dam ? `💧 WATER TANK · വെള്ളം DAM-ൽ നിന്ന്` : `🕌 ${TB.name.toUpperCase()} · idea @${TB.by} ❤️ ${TB.likes}`, { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.6 }); bl.position.y = ty - 5.6 - (TN ? 2.6 : 0); g.add(bl); }
   // gate where the side road arrives
   const gx = T.gx - T.cx;
   for (const z of [-10.5, 10.5]) { add(new THREE.BoxGeometry(1.8, 13, 1.8), GOLD, gx, 6.5, z, g, false); solid(T.gx, T.cz + z, 1.1, 1.1); }
