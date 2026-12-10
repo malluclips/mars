@@ -966,6 +966,20 @@ function buildDam(T, g) {
   const dl2 = label(`✅ Town-ന് പുറത്ത് · Followers പറഞ്ഞത് ശരി!`, { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.8 }); dl2.position.set(X, WH + 5.6, 0); g.add(dl2);
   const rl = label('🏞️ പുഴ → town-ന് അരികിലൂടെ', { color: '#FFFFFF', bg: 'rgba(10,40,80,0.85)', size: 44, scale: 1.4 }); rl.position.set(RX, 6, E * 0.6); g.add(rl);
   const pl = label('⚡ Current → Town 9', { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.3 }); pl.position.set(X - s * 6, 9, -20); g.add(pl);
+  // 💧 EP11: water treatment plant (idea @dgx_zen_7): a pipe from the lake to the plant, clean water piped into town
+  const PX = X - s * 10, PZ = -56, PI = M('#3D7FB8', { metalness: 0.5, roughness: 0.35 }), TK = M('#DDE3E8', { roughness: 0.6 });
+  const pipe = (x1, z1, x2, z2, y) => { const L = Math.hypot(x2 - x1, z2 - z1), p = add(new THREE.CylinderGeometry(0.9, 0.9, L, 10), PI, (x1 + x2) / 2, y, (z1 + z2) / 2, g, false);
+    p.rotation.z = Math.PI / 2; p.rotation.y = -Math.atan2(z2 - z1, x2 - x1); };
+  add(new THREE.BoxGeometry(46, 0.4, 30), M('#b9b2a4'), PX, 0.2, PZ, g, false);
+  for (const [dx, dz] of [[-12, -6], [0, -6], [12, -6]]) { add(new THREE.CylinderGeometry(5, 5, 3.2, 28), TK, PX + dx, 1.6, PZ + dz, g);
+    add(new THREE.CylinderGeometry(4.4, 4.4, 0.3, 28), WA, PX + dx, 3.25, PZ + dz, g, false); }
+  add(new THREE.BoxGeometry(14, 6, 8), M('#F4F1E8'), PX, 3, PZ + 8, g); add(new THREE.BoxGeometry(14.4, 0.5, 8.4), M('#1F6FB2'), PX, 6.2, PZ + 8, g, false);
+  add(new THREE.CylinderGeometry(3, 3, 12, 20), TK, PX + 18, 6, PZ + 8, g); add(new THREE.CylinderGeometry(3.2, 3.2, 0.6, 20), M('#1F6FB2'), PX + 18, 12.3, PZ + 8, g, false);
+  pipe(X + s * 6, -32, X - s * 2, -32, 2); pipe(X - s * 2, -32, PX + 14, PZ - 6, 2);
+  pipe(PX - s * 7, PZ + 8, s * (E - 2), PZ + 8, 1.2);
+  const wl = label('💧 WATER PLANT · idea @dgx_zen_7', { color: '#05202A', bg: '#7FE0FF', size: 50, scale: 2.1 }); wl.position.set(PX, 13, PZ); g.add(wl);
+  const wl2 = label('🚰 Dam → Plant → Clean water Town 9-ലേക്ക്', { color: '#2B0A05', bg: '#FFD23F', size: 44, scale: 1.6 }); wl2.position.set(PX, 9.4, PZ); g.add(wl2);
+  T.plant = { x: T.cx + PX, z: T.cz + PZ }; solid(T.cx + PX, T.cz + PZ, 23, 15);
   T.dam = { x: T.cx + X, z: T.cz, lx: X, s };
   for (let k = -8; k <= 8; k++) solid(T.cx + X + s * (4 - k * k * 0.06), T.cz + k * 4.2, 1.9, 2.3);
   solid(T.cx + LX, T.cz, 46, 38); solid(T.cx + X - s * 6, T.cz - 20, 3.6, 4.6);
