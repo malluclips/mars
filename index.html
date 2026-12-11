@@ -170,7 +170,7 @@ for (let k = 2; k <= NT; k++) {
 TOWNS[1].count = C.houses.filter((h) => h.n <= T1MAX).length; TOWNS[1].last = maxN;
 // ✍️ town names chosen by followers (most-liked comment on the Mars reel wins). by = Instagram username, dp = show their DP
 const TOWN_NAMES = {};   // town names come only from comments that name a town (none yet)
-const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 }, 3: { name: 'Eiffel Tower', by: '4.abhi_na_v', likes: 2, day: 8 }, 6: { name: 'Pranav School', by: '_just.pranav____', day: 7 }, 9: { name: 'Dam', by: 'harikunju45', likes: 3, day: 9 }, 10: { name: 'Fire Station', by: '_drift_sou_l_', likes: 3, day: 9 } };   // build ideas from comments
+const TOWN_BUILDS = { 2: { name: 'Taj Mahal', by: 'adik_jahan', likes: 3, day: 6 }, 3: { name: 'Eiffel Tower', by: '4.abhi_na_v', likes: 2, day: 8 }, 6: { name: 'Pranav School', by: '_just.pranav____', day: 7 }, 9: { name: 'Dam', by: 'harikunju45', likes: 3, day: 9 }, 10: { name: 'Fire Station', by: '_drift_sou_l_', likes: 3, day: 9 }, 11: { name: 'Factory', by: 'madhavvc_7', day: 12 } };   // build ideas from comments
 const tName = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name : `Town ${k}`);
 const TNAME = (k) => (TOWN_NAMES[k] ? TOWN_NAMES[k].name.toUpperCase() : `TOWN ${k}`);
 const NJ = Math.ceil((NT - 1) / 2), ZEND = NJ * JS;   // number of junctions, end of the highway
@@ -984,6 +984,61 @@ function buildDam(T, g) {
   for (let k = -8; k <= 8; k++) solid(T.cx + X + s * (4 - k * k * 0.06), T.cz + k * 4.2, 1.9, 2.3);
   solid(T.cx + LX, T.cz, 46, 38); solid(T.cx + X - s * 6, T.cz - 20, 3.6, 4.6);
 }
+// 🏭 EP12: a big FACTORY outside the town (idea @madhavvc_7, also asked by @ranj_ith7420), on the far side from the highway
+// like the dam. Parts are kept in T.factory so the reel can animate the build, the gears, the belt and the smoke.
+function buildFactory(T, g) {
+  const s = T.side, E = T.EDGE, X = s * (E + 46), FX = { parts: [], gears: [], smoke: [], crates: [], belt: null, x: X, s };
+  const P = (m) => { FX.parts.push({ m, y: m.position.y }); return m; };
+  const WL = M('#EDE8DE', { roughness: 0.75 }), RF = M('#3A4B5C', { roughness: 0.5, metalness: 0.4 }), GL = M('#9fd3ff', { emissive: '#5aa9e6', emissiveIntensity: 0.55 }),
+    OR = M('#FF8A1F', { roughness: 0.5 }), ST = M('#9aa3ad', { metalness: 0.6, roughness: 0.4 }), DK = M('#2a2d31'), RD = M('#C8241C'), YL = M('#FFD23F', { emissive: '#7a5a00', emissiveIntensity: 0.3 });
+  P(add(new THREE.BoxGeometry(84, 0.6, 60), M('#8d8a84'), X + s * 6, 0.3, 0, g, false));
+  // main hall with a saw-tooth roof (glass strips face the sun)
+  P(add(new THREE.BoxGeometry(40, 13, 26), WL, X, 6.5, 0, g));
+  for (let k = 0; k < 5; k++) { const z = -10.4 + k * 5.2, r = P(add(new THREE.CylinderGeometry(0.01, 3.4, 40, 3, 1), RF, X, 14.6, z, g)); r.rotation.z = Math.PI / 2; r.rotation.x = Math.PI / 6;
+    P(add(new THREE.BoxGeometry(40, 2.2, 0.25), GL, X, 15.2, z + 2.2, g, false)); }
+  for (let k = 0; k < 6; k++) P(add(new THREE.BoxGeometry(4.2, 2.4, 0.2), GL, X - 15 + k * 6, 9, 13.1, g, false));
+  P(add(new THREE.BoxGeometry(9, 9, 0.3), OR, X - s * 20.2 * 0 + 0, 4.5, 13.15, g, false));      // big orange loading door
+  P(add(new THREE.BoxGeometry(30, 2.4, 0.3), M('#1F6FB2'), X, 11.4, 13.2, g, false));
+  // office block + glass front
+  P(add(new THREE.BoxGeometry(14, 9, 12), WL, X - s * 27, 4.5, -6, g)); P(add(new THREE.BoxGeometry(14.2, 6, 0.25), GL, X - s * 27, 5, 0.1, g, false));
+  P(add(new THREE.BoxGeometry(14.6, 0.6, 12.6), OR, X - s * 27, 9.3, -6, g, false));
+  // two chimneys with red/white bands
+  for (const [dx, dz] of [[10, -8], [16, -8]]) { const cx = X + s * dx;
+    P(add(new THREE.CylinderGeometry(1.6, 2.2, 32, 16), WL, cx, 16, dz, g));
+    for (const y of [24, 29]) P(add(new THREE.CylinderGeometry(1.75, 1.85, 2, 16), RD, cx, y, dz, g, false));
+    for (let q = 0; q < 6; q++) { const sm = add(new THREE.SphereGeometry(2.2, 10, 8), new THREE.MeshStandardMaterial({ color: '#d8d2cc', transparent: true, opacity: 0.55, roughness: 1, depthWrite: false }), cx, 33 + q * 3, dz, g, false);
+      FX.smoke.push({ m: sm, x: cx, z: dz, ph: q / 6 }); } }
+  // silos
+  for (let k = 0; k < 3; k++) { P(add(new THREE.CylinderGeometry(4, 4, 18, 20), ST, X + s * 32, 9, -16 + k * 10, g)); P(add(new THREE.ConeGeometry(4.2, 3, 20), ST, X + s * 32, 19.5, -16 + k * 10, g)); }
+  // big gear on the front wall (turns)
+  const gear = new THREE.Group(); gear.position.set(X + s * 13, 8, 13.35); g.add(gear); P(gear);
+  add(new THREE.TorusGeometry(3.4, 0.7, 10, 28), YL, 0, 0, 0, gear, false); add(new THREE.CylinderGeometry(0.9, 0.9, 0.8, 12), DK, 0, 0, 0, gear, false).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, t = add(new THREE.BoxGeometry(1.1, 1.4, 0.8), YL, Math.cos(a) * 4.3, Math.sin(a) * 4.3, 0, gear, false); t.rotation.z = a; }
+  for (let k = 0; k < 4; k++) { const sp = add(new THREE.BoxGeometry(6.6, 0.5, 0.5), YL, 0, 0, 0, gear, false); sp.rotation.z = (k / 4) * Math.PI; }
+  FX.gears.push(gear);
+  const g2 = gear.clone(); g2.position.set(X + s * 13 - 7.6, 4.6, 13.35); g2.scale.setScalar(0.62); g.add(g2); P(g2); FX.gears.push(g2);
+  // conveyor belt from the hall door towards the town, crates riding on it
+  const BL = 46, bz = 13 + BL / 2;
+  FX.belt = P(add(new THREE.BoxGeometry(5, 1, BL), DK, X, 1.8, bz, g, false));
+  for (const ex of [-2.7, 2.7]) P(add(new THREE.BoxGeometry(0.4, 0.8, BL), ST, X + ex, 2.6, bz, g, false));
+  for (let k = 0; k < 8; k++) P(add(new THREE.BoxGeometry(0.4, 1.4, 0.4), ST, X + 2.2, 0.7, 14 + k * 6, g, false));
+  for (let k = 0; k < 7; k++) { const c = add(new THREE.BoxGeometry(2.6, 2.2, 2.6), M(k % 2 ? '#B9783C' : '#2E6BFF', { roughness: 0.8 }), X, 3.4, 14 + k * 6.5, g); FX.crates.push(c); }
+  FX.belt0 = 14; FX.belt1 = 13 + BL; FX.bx = X;
+  // trucks
+  for (const [dz, c] of [[-22, '#1F6FB2'], [-27, '#C8241C']]) { const tr = new THREE.Group(); tr.position.set(X - s * 10, 0, dz); g.add(tr); P(tr);
+    add(new THREE.BoxGeometry(9, 3.4, 3), WL, 0, 2.5, 0, tr); add(new THREE.BoxGeometry(2.6, 2.6, 2.9), M(c), 5.8, 2.1, 0, tr);
+    for (const x of [-3, 0, 5.6]) for (const z of [-1.5, 1.5]) { const w = add(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), DK, x, 0.75, z, tr, false); w.rotation.x = Math.PI / 2; } }
+  const fl = label('🏭 MARS FACTORY · idea @madhavvc_7', { color: '#2B0A05', bg: '#FF8A1F', size: 52, scale: 2.4 }); fl.position.set(X, 26, 0); g.add(fl); P(fl);
+  const fl2 = label('💬 @ranj_ith7420: "Oru velya factory undakk" ✅', { color: '#05202A', bg: '#2EF2FF', size: 44, scale: 1.7 }); fl2.position.set(X, 22.4, 0); g.add(fl2); P(fl2);
+  solid(T.cx + X, T.cz, 21, 14); solid(T.cx + X - s * 27, T.cz - 6, 7.5, 6.5); solid(T.cx + X + s * 32, T.cz - 6, 4.5, 15.5); solid(T.cx + X, T.cz + bz, 3, BL / 2);
+  FX.cx = T.cx + X; FX.cz = T.cz; T.factory = FX; FACTORIES.push(FX);
+}
+const FACTORIES = [];
+function stepFactories(t) { for (const F of FACTORIES) {
+  for (const [i, gr] of F.gears.entries()) gr.rotation.z = (i ? -1.6 : 1) * t * 0.9;
+  for (const sm of F.smoke) { const k = (t * 0.18 + sm.ph) % 1; sm.m.position.set(sm.x + F.s * k * 6, 33 + k * 22, sm.z - k * 4); sm.m.scale.setScalar(0.7 + k * 2.2); sm.m.material.opacity = 0.6 * (1 - k); }
+  const L = F.belt1 - F.belt0; F.crates.forEach((c, i) => { c.position.z = F.belt0 + ((i * 6.5 + t * 4) % L); });
+} }
 function buildTown(T) {
   const g = new THREE.Group(); g.position.set(T.cx, 0, T.cz); g.visible = false; world.add(g); T.g = g;
   const E = T.EDGE, o = new THREE.Object3D(); BOXES = T.boxes;
@@ -1063,7 +1118,8 @@ function buildTown(T) {
     add(new THREE.CylinderGeometry(4, 4, 4.5, 20), TK, 0, 11.2, 0, g); add(new THREE.ConeGeometry(4.3, 1.6, 20), LG, 0, 14.2, 0, g);
     solid(T.cx, T.cz, 3, 3);
     buildDam(T, g);
-  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7); }
+  } else { add(new THREE.CylinderGeometry(4, 4.6, 1.2, 16), M('#F4F1E8'), 0, 0.9, 0, g, false); add(new THREE.ConeGeometry(1.4, 12, 4), GOLD, 0, 7.4, 0, g, false); solid(T.cx, T.cz, 4.7, 4.7);
+    if (TB && /factory/i.test(TB.name)) buildFactory(T, g); }
   const ty = taj ? 26 : eiffel ? 50 : fire ? 24 : dam ? 20 : 18;
   const t1 = label(TN ? `🕌 ${TNAME(T.k)} · Town ${T.k}` : `🏘️ TOWN ${T.k}`, { color: '#2B0A05', bg: '#FFD23F', size: 60, scale: 2.6 }); t1.position.y = ty; g.add(t1);
   const t2 = label(`🏡 #${T.lo} – #${T.last} · ${T.count} വീടുകൾ`, { color: '#FFFFFF', bg: 'rgba(20,8,0,0.85)', size: 46, scale: 1.7 }); t2.position.y = ty - 3; g.add(t2);
@@ -1459,6 +1515,7 @@ window.MARS_FPS = 0;
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime(), dt = Math.min(0.05, t - lastT); lastT = t;
   if (CUR === 1) { stepPeople(dt, t); if (fireworks.length) stepFireworks(t); }
+  if (FACTORIES.length && !window.FILM) stepFactories(t);
   stepPlayer(dt, t); updateEnterBtn(); if (window.LIVE) window.LIVE.step(dt, t);
   if (frameNo % 10 === 0) {   // which town are we in? draw only that one
     const f = ply.mode !== 'map' ? ply : fly ? fly.t1 : controls.target;
@@ -1519,7 +1576,7 @@ if (qs.has('film') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   if (src.origin === location.origin) {
     renderer.setAnimationLoop(null);
     document.querySelectorAll('header, #joy, #act, #hud, #hint, #modes, .card, .toast').forEach((e) => (e.style.display = 'none'));
-    window.MARS = { THREE, scene: world, astronaut, animWalk, animWave, label, PLOT_OF, START, TOWNS, TOWN_NAMES, TOWN_BUILDS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
+    window.MARS = { FACTORIES, stepFactories, THREE, scene: world, astronaut, animWalk, animWave, label, PLOT_OF, START, TOWNS, TOWN_NAMES, TOWN_BUILDS, setTown, townAt, camera, renderer, controls, PLOTS, byNum, people, stepPeople, VEH, ply, groundH, vipFX, rk, floaters, hl, B, RX, FX, EDGE, ROADS, C, clean, BDX, BDZ, BDAYS, stepFireworks, fireworks, TX, TZ, KX, KZ, MX, MZ, AX, AZ, updateTags, NWZ, NW_TOTAL, NWX };
     import(src.href);
   }
 }
